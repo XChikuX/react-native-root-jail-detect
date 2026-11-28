@@ -540,6 +540,80 @@ namespace margelo::nitro::rootjaildetect {
     return modules;
   }
 
+  namespace {
+    bool equalsCI(std::string_view a, std::string_view b) noexcept {
+      return a.size() == b.size() && containsCI(a, b);
+    }
+
+    // Exact module ids (Magisk installs every module into
+    // /data/adb/modules/<id>, so the id is the stable identity). Each literal
+    // was read from the upstream module.prop / build template:
+    //   specter            dpejoh/specter src/module.prop
+    //   teesim             JingMatrix/TEESimulator module/module.prop
+    //   playintegrityfork  osm0sis/PlayIntegrityFork module/module.prop
+    //   rezygisk           PerformanC/ReZygisk common.mk (MODULE_ID)
+    struct ModuleIdRule final {
+      std::string_view id;
+      std::string_view signalId;
+      std::string_view evidence;
+    };
+    constexpr ModuleIdRule kModuleIdRules[] = {
+      {"specter",           SignalId::ANDROID_MODULES_SPOOFING,
+                            "integrity-module-manifest-present"},
+      {"teesim",            SignalId::ANDROID_MODULES_SPOOFING,
+                            "integrity-module-manifest-present"},
+      {"playintegrityfork", SignalId::ANDROID_MODULES_SPOOFING,
+                            "integrity-module-manifest-present"},
+      {"rezygisk",          SignalId::ANDROID_ZYGISK_VARIANT_REZYGISK,
+                            "rezygisk-module-manifest-present"},
+    };
+
+    // Legacy substring tokens matched against "<id> <name>". Kept verbatim so
+    // existing detections do not regress. AlwaysStrong ships `id=tricky_store`
+    // (gitlab.com/Evokerr/AlwaysStrong module/module.prop) and is covered here.
+    constexpr std::string_view kHidingTokens[] = {
+      "zygisk-assistant", "shamiko", "magiskhide", "hide-my-applist",
+    };
+    constexpr std::string_view kSpoofingTokens[] = {
+      "playintegrityfix", "play-integrity-fix", "tricky_store", "trickystore",
+    };
+  } // namespace
+
+  std::vector<ProcFinding> classifyMagiskModule(const MagiskModule& module) noexcept {
+    std::vector<ProcFinding> findings;
+    std::vector<std::string_view> seen;
+    const std::string identity = module.id + " " + module.name;
+
+    for (const auto token : kHidingTokens) {
+      if (containsCI(identity, token)) {
+        recordOnce(findings, seen, SignalId::ANDROID_MODULES_HIDING,
+                   "hiding-module-manifest-present");
+        break;
+      }
+    }
+    for (const auto token : kSpoofingTokens) {
+      if (containsCI(identity, token)) {
+        recordOnce(findings, seen, SignalId::ANDROID_MODULES_SPOOFING,
+                   "integrity-module-manifest-present");
+        break;
+      }
+    }
+    for (const auto& rule : kModuleIdRules) {
+      if (equalsCI(module.id, rule.id)) {
+        recordOnce(findings, seen, rule.signalId, std::string(rule.evidence));
+      }
+    }
+    // `zygisksu` is shared by Zygisk Next (Dr-TSNG/ZygiskNext module.yaml,
+    // name "Zygisk Next") and NeoZygisk (JingMatrix/NeoZygisk build.gradle.kts,
+    // name "NeoZygisk"), so the name disambiguates. NeoZygisk has no dedicated
+    // public signal id and is deliberately not attributed to Zygisk Next.
+    if (equalsCI(module.id, "zygisksu") && containsCI(module.name, "zygisk next")) {
+      recordOnce(findings, seen, SignalId::ANDROID_ZYGISK_VARIANT_NEXT,
+                 "zygisk-next-module-manifest-present");
+    }
+    return findings;
+  }
+
   std::vector<ProcFinding> parseSystemAttributeInconsistencies(
     const SystemAttributes& attributes
   ) noexcept {

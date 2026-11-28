@@ -43,6 +43,9 @@ function withAntiJailbreak(config, props = {}) {
     const packages = new Set([
       'com.topjohnwu.magisk',
       'me.weishu.kernelsu',
+      'com.rifsxd.ksunext',
+      'com.sukisu.ultra',
+      'com.sukisu.nova',
       'me.bmax.apatch',
       'eu.chainfire.supersu',
       'com.noshufou.android.su',

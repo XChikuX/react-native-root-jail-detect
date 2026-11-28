@@ -104,6 +104,12 @@ namespace margelo::nitro::rootjaildetect {
   /// be separated by a blank line, which is convenient for host-side fixtures.
   std::vector<MagiskModule> parseMagiskModulesProps(std::string_view propsContent) noexcept;
 
+  /// Classify one parsed module manifest into hiding / integrity-spoofing /
+  /// Zygisk-provider findings. Pure; at most one finding per signal id.
+  /// Matching uses the module id (exact, case-insensitive) for evidence-backed
+  /// ids plus legacy substring tokens over "<id> <name>".
+  std::vector<ProcFinding> classifyMagiskModule(const MagiskModule& module) noexcept;
+
   /// Parse the system-property cross-checks without touching Android APIs.
   std::vector<ProcFinding> parseSystemAttributeInconsistencies(
     const SystemAttributes& attributes

@@ -477,12 +477,12 @@ Leave `includeEvidence` disabled (the default) in production. The redacted hints
 | low | `android.mount.overlay` | 10 | Hidden mount overlay in app namespace |
 | low | `android.install.origin.other` | 10 | Explicit non-Google-Play installer; hypothesis signal |
 | high | `android.sandbox.write` | 30 | Sandbox write to `/data/local/tmp` succeeded (weak corroboration) |
-| high | `android.package_manager.root` | 25 | Known root-management package installed (Magisk, SuperSU, KingRoot, etc.) |
+| high | `android.package_manager.root` | 25 | Known root-management package installed (Magisk, KernelSU and forks such as KernelSU Next / SukiSU Ultra, APatch, SuperSU, KingRoot, etc.) |
 | medium | `android.package_manager.hma` | 15 | Hiding or hooking-related package visible to PackageManager |
 | low | `android.package_manager.risky` | 5 | Risky patching or piracy-related package (informational) |
 | low | `android.modules.magisk` | 10 | Readable Magisk module tree with module metadata (candidate corroboration) |
-| low | `android.modules.hiding` | 10 | Hiding-oriented module manifest found (candidate corroboration) |
-| low | `android.modules.spoofing` | 10 | Integrity/property-spoofing module manifest found (candidate corroboration) |
+| low | `android.modules.hiding` | 10 | Hiding-oriented module manifest found, e.g. Zygisk Assistant, Shamiko (candidate corroboration) |
+| low | `android.modules.spoofing` | 10 | Integrity/property-spoofing module manifest found, e.g. Play Integrity Fix/Fork, Tricky Store (incl. AlwaysStrong), TEESimulator, Specter (candidate corroboration) |
 | medium | `android.addon_d.magisk` | 20 | Magisk persistence script under `/system/addon.d` |
 | low | `android.install_recovery` | 5 | Conventional install-recovery script present (weak, stock-compatible marker) |
 | low | `android.hosts.writable` | 5 | System hosts file is writable by the app process |
@@ -496,8 +496,8 @@ Leave `includeEvidence` disabled (the default) in production. The redacted hints
 | low | `android.magisk.disable_prop` | 10 | Magisk-specific property visible (corroboration) |
 | low | `android.zygisk.variant.official` | 5 | Candidate official Zygisk property marker |
 | low | `android.zygisk.variant.assistant` | 5 | Candidate Zygisk Assistant property marker |
-| low | `android.zygisk.variant.next` | 5 | Candidate Zygisk Next property marker |
-| low | `android.zygisk.variant.rezygisk` | 5 | Candidate ReZygisk property marker |
+| low | `android.zygisk.variant.next` | 5 | Candidate Zygisk Next property or module-manifest marker |
+| low | `android.zygisk.variant.rezygisk` | 5 | Candidate ReZygisk property or module-manifest marker |
 | high | `android.sandbox.write.system_dir` | 30 | Write to an immutable system directory succeeded |
 | low | `android.cmdline.su_exec` | 10 | `su` executable present in the process PATH |
 | low | `android.cmdline.magisk_exec` | 10 | `magisk` executable present in the process PATH |
@@ -522,7 +522,7 @@ Leave `includeEvidence` disabled (the default) in production. The redacted hints
 
 Signal ids are part of the public contract — they are never renamed or reused for a different meaning once published. Tuning a weight or severity is allowed; repurposing an id is a breaking change. The added Android module, anonymous-map, property-consistency, and Zygisk-variant checks are intentionally low-weight hypotheses until clean-device fixtures establish their false-positive profile.
 
-The Android PackageManager lists are subject to Android package visibility and to hiding tools such as Hide My Applist. A package that is not returned is not proof that it is absent. Similarly, `/data/adb/modules` is commonly unreadable to ordinary app UIDs; that state is reported as unavailable rather than clean. The custom-ROM and LineageOS signals identify build provenance and are not, by themselves, proof of root.
+The Android PackageManager lists are subject to Android package visibility and to hiding tools such as Hide My Applist. A package that is not returned is not proof that it is absent. Similarly, `/data/adb/modules` is commonly unreadable to ordinary app UIDs; that state is reported as unavailable rather than clean, so the module-manifest signals (`android.modules.*` and the manifest path of `android.zygisk.variant.*`) are corroboration that usually only fires on permissive or misconfigured SELinux policies. NeoZygisk shares the `zygisksu` module id with Zygisk Next and is intentionally not attributed to Zygisk Next. The custom-ROM and LineageOS signals identify build provenance and are not, by themselves, proof of root.
 
 ---
 

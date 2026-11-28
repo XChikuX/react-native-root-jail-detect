@@ -103,6 +103,9 @@ describe('app.plugin.js', () => {
         );
         expect(addedPackages).toContain('com.topjohnwu.magisk');
         expect(addedPackages).toContain('me.weishu.kernelsu');
+        expect(addedPackages).toContain('com.rifsxd.ksunext');
+        expect(addedPackages).toContain('com.sukisu.ultra');
+        expect(addedPackages).toContain('com.sukisu.nova');
         expect(addedPackages).toContain('me.bmax.apatch');
         expect(addedPackages).toContain('org.lsposed.manager');
 

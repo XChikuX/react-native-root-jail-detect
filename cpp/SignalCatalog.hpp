@@ -248,6 +248,13 @@ namespace margelo::nitro::rootjaildetect {
     /// mounts never fire; fully OEM-backed overlays are suppressed).
     inline constexpr std::string_view ANDROID_MOUNT_OVERLAYFS =
       "android.mount.overlayfs";
+    /// A watched security-relevant `ro.*` property carries a non-zero bionic
+    /// update counter in its serial — the trace `resetprop` leaves when it
+    /// rewrites a write-once property. Hypothesis-weight: custom-ROM
+    /// `vendor_init` `property_override()` is a known non-root source, and
+    /// Zygisk Assistant's `doMrProp` deliberately erases this trace.
+    inline constexpr std::string_view ANDROID_PROPS_RO_MODIFIED =
+      "android.props.ro_modified";
   } // namespace SignalId
 
   // Basic compile-time string obfuscation for sensitive literals.

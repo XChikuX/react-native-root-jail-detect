@@ -11,6 +11,7 @@
 ///   - `runMountCorpusTests()`        (MountCorpusTests.cpp)
 ///   - `runIOSMatcherTests()`         (IOSMatcherTests.cpp)
 ///   - `runScoringTests()`            (ScoringTests.cpp)
+///   - `runPropertySerialTests()`     (PropertySerialTests.cpp)
 ///
 
 #include "ProcParsers.hpp"
@@ -30,6 +31,7 @@ void runMountCorpusTests();
 void runScoringTests();
 void runIOSMatcherTests();
 void runInstallOriginResolverTests();
+void runPropertySerialTests();
 
 int main() {
   // ---- `/proc/self/maps`: hook artifacts ----------------------------------
@@ -253,6 +255,46 @@ int main() {
     assert(modules.front().name == "N");
   }
 
+  // ---- Module manifest classification -------------------------------------
+  {
+    auto ids = [](const MagiskModule& module) {
+      std::vector<std::string_view> out;
+      for (const auto& finding : classifyMagiskModule(module)) {
+        out.push_back(finding.signalId);
+      }
+      return out;
+    };
+    using V = std::vector<std::string_view>;
+    // Legacy tokens keep working.
+    assert(ids({"zygisk-assistant", "Zygisk Assistant", "", ""}) ==
+           V{SignalId::ANDROID_MODULES_HIDING});
+    assert(ids({"zygisk_shamiko", "Shamiko", "", ""}) == V{SignalId::ANDROID_MODULES_HIDING});
+    assert(ids({"playintegrityfix", "Play Integrity Fix", "", ""}) ==
+           V{SignalId::ANDROID_MODULES_SPOOFING});
+    // AlwaysStrong ships id=tricky_store, name=AlwaysStrong.
+    assert(ids({"tricky_store", "AlwaysStrong", "", ""}) ==
+           V{SignalId::ANDROID_MODULES_SPOOFING});
+    // Evidence-backed ids added for upstream integrity stacks.
+    assert(ids({"specter", "Specter", "", ""}) == V{SignalId::ANDROID_MODULES_SPOOFING});
+    assert(ids({"teesim", "TEESimulator", "", ""}) == V{SignalId::ANDROID_MODULES_SPOOFING});
+    assert(ids({"playintegrityfork", "Play Integrity Fork", "", ""}) ==
+           V{SignalId::ANDROID_MODULES_SPOOFING});
+    assert(ids({"PlayIntegrityFork", "", "", ""}) == V{SignalId::ANDROID_MODULES_SPOOFING});
+    // Zygisk providers.
+    assert(ids({"rezygisk", "ReZygisk", "", ""}) == V{SignalId::ANDROID_ZYGISK_VARIANT_REZYGISK});
+    assert(ids({"zygisksu", "Zygisk Next", "", ""}) == V{SignalId::ANDROID_ZYGISK_VARIANT_NEXT});
+    // NeoZygisk shares id=zygisksu and must not be attributed to Zygisk Next.
+    assert(ids({"zygisksu", "NeoZygisk", "", ""}).empty());
+    // Directory-name fallback (no parseable module.prop) uses the id only.
+    assert(ids({"specter", "", "", ""}) == V{SignalId::ANDROID_MODULES_SPOOFING});
+    // New ids are exact matches, not substrings.
+    assert(ids({"specter-theme", "Spectre Wallpapers", "", ""}).empty());
+    assert(ids({"teesimx", "", "", ""}).empty());
+    // Unrelated modules produce nothing.
+    assert(ids({"busybox-ndk", "BusyBox for Android NDK", "", ""}).empty());
+    assert(ids({"", "", "", ""}).empty());
+  }
+
   // ---- System-property cross-checks ---------------------------------------
   {
     const auto inconsistencies = parseSystemAttributeInconsistencies(SystemAttributes{
@@ -432,6 +474,7 @@ int main() {
   runMountCorpusTests();
   runIOSMatcherTests();
   runScoringTests();
+  runPropertySerialTests();
 
   // Cross-platform install-origin provenance mapping (see
   // cpp/InstallOriginResolver.{hpp,cpp}).

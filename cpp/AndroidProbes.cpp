@@ -18,6 +18,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <iterator>
 #include <string>
 
 namespace margelo::nitro::rootjaildetect {
@@ -117,14 +118,6 @@ namespace margelo::nitro::rootjaildetect {
         }
       }
       return false;
-    }
-
-    std::string lower(std::string_view value) {
-      std::string result(value);
-      for (char& c : result) {
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-      }
-      return result;
     }
 
     bool hasSuffixCI(std::string_view value, std::string_view suffix) noexcept {
@@ -297,6 +290,24 @@ namespace margelo::nitro::rootjaildetect {
     return probeSystemAttributes();
   }
 
+  std::vector<ProcFinding> probeReadOnlyPropertySerials() noexcept {
+#if defined(__ANDROID__)
+    std::vector<PropertySerialSample> samples;
+    samples.reserve(std::size(READ_ONLY_PROPERTY_WATCHLIST));
+    for (const std::string_view name : READ_ONLY_PROPERTY_WATCHLIST) {
+      std::string key(name);
+      const prop_info* info = __system_property_find(key.c_str());
+      if (info == nullptr) {
+        continue;
+      }
+      samples.push_back(PropertySerialSample{std::move(key), __system_property_serial(info)});
+    }
+    return parseReadOnlyPropertySerials(samples);
+#else
+    return {};
+#endif
+  }
+
   ModuleProbeResult probeMagiskModules(
     std::chrono::steady_clock::time_point deadline
   ) noexcept {
@@ -334,20 +345,16 @@ namespace margelo::nitro::rootjaildetect {
         continue;
       }
       const std::vector<MagiskModule> modules = parseMagiskModulesProps(*props);
-      const std::string identity = modules.empty() ? std::string(name) :
-        modules.front().id + " " + modules.front().name;
-      const std::string normalized = lower(identity);
+      MagiskModule identity;
+      if (modules.empty()) {
+        identity.id = std::string(name);
+      } else {
+        identity = modules.front();
+      }
       recordOnce(result.findings, seen, SignalId::ANDROID_MODULES_MAGISK,
                  "readable-magisk-module-tree");
-      if (containsCI(normalized, "zygisk-assistant") || containsCI(normalized, "shamiko") ||
-          containsCI(normalized, "magiskhide") || containsCI(normalized, "hide-my-applist")) {
-        recordOnce(result.findings, seen, SignalId::ANDROID_MODULES_HIDING,
-                   "hiding-module-manifest-present");
-      }
-      if (containsCI(normalized, "playintegrityfix") || containsCI(normalized, "play-integrity-fix") ||
-          containsCI(normalized, "tricky_store") || containsCI(normalized, "trickystore")) {
-        recordOnce(result.findings, seen, SignalId::ANDROID_MODULES_SPOOFING,
-                   "integrity-module-manifest-present");
+      for (auto& finding : classifyMagiskModule(identity)) {
+        recordOnce(result.findings, seen, finding.signalId, std::move(finding.evidence));
       }
     }
     ::closedir(directory);

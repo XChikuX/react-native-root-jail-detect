@@ -48,6 +48,11 @@ class HybridPackageManagerProbe : HybridPackageManagerProbeSpec() {
   private val knownRootPackages = mapOf(
       "com.topjohnwu.magisk" to "Magisk",
       "me.weishu.kernelsu" to "KernelSU",
+      // KernelSU forks. Default manager application ids read from upstream
+      // manager/app/build.gradle.kts (builds can override via KSU_PACKAGE_NAME).
+      "com.rifsxd.ksunext" to "KernelSU Next",
+      "com.sukisu.ultra" to "SukiSU Ultra",
+      "com.sukisu.nova" to "SukiSU Ultra",
       "me.bmax.apatch" to "APatch",
       "eu.chainfire.supersu" to "SuperSU",
       "com.noshufou.android.su" to "Superuser (ClockworkMod)",

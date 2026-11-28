@@ -345,6 +345,7 @@ describe('@psync/anti-jailbreak wrappers', () => {
           'android.props.inconsistent_debuggable',
           'android.props.inconsistent_verifiedboot',
           'android.props.inconsistent_fingerprint',
+          'android.props.ro_modified',
           'android.magisk.disable_prop',
           'android.zygisk.variant.official',
           'android.zygisk.variant.assistant',

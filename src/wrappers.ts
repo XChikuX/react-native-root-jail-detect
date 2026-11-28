@@ -151,10 +151,14 @@ const signalReasons: Record<string, string> = {
   'android.props.inconsistent_verifiedboot': 'Android verified-boot properties disagree with vbmeta state.',
   'android.props.inconsistent_fingerprint': 'Android fingerprint, build type, or build tags are inconsistent.',
   'android.magisk.disable_prop': 'A Magisk-specific system property is visible.',
+  'android.props.ro_modified':
+    'A read-only Android system property was rewritten after boot.',
   'android.zygisk.variant.official': 'A candidate official Magisk Zygisk property is visible.',
   'android.zygisk.variant.assistant': 'A candidate Zygisk Assistant property is visible.',
-  'android.zygisk.variant.next': 'A candidate Zygisk Next property is visible.',
-  'android.zygisk.variant.rezygisk': 'A candidate ReZygisk property is visible.',
+  'android.zygisk.variant.next':
+    'A candidate Zygisk Next property or module manifest is visible.',
+  'android.zygisk.variant.rezygisk':
+    'A candidate ReZygisk property or module manifest is visible.',
   'android.sandbox.write.system_dir': 'A write to a normally immutable system directory succeeded.',
   'android.cmdline.su_exec': 'An `su` executable is present in the process PATH.',
   'android.cmdline.magisk_exec': 'A `magisk` executable is present in the process PATH.',

@@ -153,6 +153,14 @@ namespace margelo::nitro::rootjaildetect {
     if (id == SignalId::ANDROID_MOUNT_OVERLAYFS) return makeSpec(
       SignalId::ANDROID_MOUNT_OVERLAYFS, Severity::MEDIUM, SignalCategory::MOUNT, 10.0, 0.55
     );
+    // Rewritten write-once `ro.*` property (non-zero bionic serial counter).
+    // The mechanism is source-verified (bionic Update() + init write-once
+    // enforcement), but the clean-device FP profile is unmeasured and
+    // custom-ROM vendor_init property_override() is a known non-root source,
+    // so it ships at hypothesis weight with reliability below the 0.8 bar.
+    if (id == SignalId::ANDROID_PROPS_RO_MODIFIED) return makeSpec(
+      SignalId::ANDROID_PROPS_RO_MODIFIED, Severity::LOW, SignalCategory::PROPERTY, 10.0, 0.50
+    );
     if (id == SignalId::ANDROID_CHECK_MAPS || id == SignalId::ANDROID_CHECK_MOUNTS ||
         id == SignalId::ANDROID_CHECK_SELINUX || id == SignalId::ANDROID_CHECK_ROOT_PATHS ||
         id == SignalId::ANDROID_CHECK_PROPERTIES || id == SignalId::ANDROID_CHECK_DEBUGGER ||

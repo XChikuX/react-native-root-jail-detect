@@ -18,6 +18,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <iterator>
 #include <string>
 
 namespace margelo::nitro::rootjaildetect {
@@ -287,6 +288,24 @@ namespace margelo::nitro::rootjaildetect {
 
   std::vector<ProcFinding> probeBuildProperties() noexcept {
     return probeSystemAttributes();
+  }
+
+  std::vector<ProcFinding> probeReadOnlyPropertySerials() noexcept {
+#if defined(__ANDROID__)
+    std::vector<PropertySerialSample> samples;
+    samples.reserve(std::size(READ_ONLY_PROPERTY_WATCHLIST));
+    for (const std::string_view name : READ_ONLY_PROPERTY_WATCHLIST) {
+      std::string key(name);
+      const prop_info* info = __system_property_find(key.c_str());
+      if (info == nullptr) {
+        continue;
+      }
+      samples.push_back(PropertySerialSample{std::move(key), __system_property_serial(info)});
+    }
+    return parseReadOnlyPropertySerials(samples);
+#else
+    return {};
+#endif
   }
 
   ModuleProbeResult probeMagiskModules(

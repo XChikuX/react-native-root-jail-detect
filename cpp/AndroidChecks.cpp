@@ -233,6 +233,7 @@ namespace margelo::nitro::rootjaildetect {
       result.partial = true;
     } else {
       appendFindings(result.signals, probeSystemAttributes(), includeEvidence);
+      appendFindings(result.signals, probeReadOnlyPropertySerials(), includeEvidence);
       appendFindings(result.signals, probeCustomRom(), includeEvidence);
     }
 

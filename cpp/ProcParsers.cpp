@@ -614,6 +614,46 @@ namespace margelo::nitro::rootjaildetect {
     return findings;
   }
 
+  std::vector<ProcFinding> parseReadOnlyPropertySerials(
+    const std::vector<PropertySerialSample>& samples
+  ) noexcept {
+    // bionic prop_info.h: `static constexpr uint32_t kLongFlag = 1 << 16;`
+    constexpr uint32_t kLongFlag = 1u << 16;
+    constexpr uint32_t kCounterMask = 0x00ffffffu;
+    constexpr uint32_t kSerialError = 0xffffffffu;
+    constexpr size_t kMaxEvidenceNames = 4;
+
+    std::vector<std::string_view> modified;
+    for (const auto& sample : samples) {
+      const std::string_view name(sample.name);
+      if (name.substr(0, 3) != "ro." || sample.serial == kSerialError ||
+          (sample.serial & kLongFlag) != 0) {
+        continue;
+      }
+      if ((sample.serial & kCounterMask) == 0) {
+        continue;
+      }
+      if (std::find(modified.begin(), modified.end(), name) == modified.end()) {
+        modified.push_back(name);
+      }
+    }
+    if (modified.empty()) {
+      return {};
+    }
+
+    std::string evidence = "ro-modified:";
+    for (size_t i = 0; i < modified.size() && i < kMaxEvidenceNames; ++i) {
+      if (i > 0) {
+        evidence += ',';
+      }
+      evidence += modified[i];
+    }
+    if (modified.size() > kMaxEvidenceNames) {
+      evidence += ",+" + std::to_string(modified.size() - kMaxEvidenceNames);
+    }
+    return {ProcFinding{SignalId::ANDROID_PROPS_RO_MODIFIED, std::move(evidence)}};
+  }
+
   std::vector<ProcFinding> parseSystemAttributeInconsistencies(
     const SystemAttributes& attributes
   ) noexcept {

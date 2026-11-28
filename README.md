@@ -494,6 +494,7 @@ Leave `includeEvidence` disabled (the default) in production. The redacted hints
 | low | `android.props.inconsistent_verifiedboot` | 5 | Verified-boot and vbmeta state inconsistency (hypothesis) |
 | low | `android.props.inconsistent_fingerprint` | 5 | Fingerprint/build tags/type inconsistency (hypothesis) |
 | low | `android.magisk.disable_prop` | 10 | Magisk-specific property visible (corroboration) |
+| low | `android.props.ro_modified` | 10 | A watched verified-boot/debug `ro.*` property has a non-zero bionic update counter, i.e. it was rewritten after boot (e.g. `resetprop`); hypothesis |
 | low | `android.zygisk.variant.official` | 5 | Candidate official Zygisk property marker |
 | low | `android.zygisk.variant.assistant` | 5 | Candidate Zygisk Assistant property marker |
 | low | `android.zygisk.variant.next` | 5 | Candidate Zygisk Next property or module-manifest marker |
@@ -522,7 +523,9 @@ Leave `includeEvidence` disabled (the default) in production. The redacted hints
 
 Signal ids are part of the public contract — they are never renamed or reused for a different meaning once published. Tuning a weight or severity is allowed; repurposing an id is a breaking change. The added Android module, anonymous-map, property-consistency, and Zygisk-variant checks are intentionally low-weight hypotheses until clean-device fixtures establish their false-positive profile.
 
-The Android PackageManager lists are subject to Android package visibility and to hiding tools such as Hide My Applist. A package that is not returned is not proof that it is absent. Similarly, `/data/adb/modules` is commonly unreadable to ordinary app UIDs; that state is reported as unavailable rather than clean, so the module-manifest signals (`android.modules.*` and the manifest path of `android.zygisk.variant.*`) are corroboration that usually only fires on permissive or misconfigured SELinux policies. NeoZygisk shares the `zygisksu` module id with Zygisk Next and is intentionally not attributed to Zygisk Next. The custom-ROM and LineageOS signals identify build provenance and are not, by themselves, proof of root.
+The Android PackageManager lists are subject to Android package visibility and to hiding tools such as Hide My Applist. A package that is not returned is not proof that it is absent. Similarly, `/data/adb/modules` is commonly unreadable to ordinary app UIDs; that state is reported as unavailable rather than clean, so the module-manifest signals (`android.modules.*` and the manifest path of `android.zygisk.variant.*`) are corroboration that usually only fires on permissive or misconfigured SELinux policies. NeoZygisk shares the `zygisksu` module id with Zygisk Next and is intentionally not attributed to Zygisk Next.
+
+`android.props.ro_modified` relies on AOSP `init` treating `ro.*` properties as write-once: rewriting one (as `resetprop` does) leaves a non-zero update counter in its bionic serial. Only verified-boot and debug-state properties are watched. Custom-ROM device trees that call `property_override()` from `vendor_init` can trip it without root, and Zygisk Assistant deliberately erases the trace, so it is a hypothesis-weight signal and its absence is not evidence of an unmodified device. The custom-ROM and LineageOS signals identify build provenance and are not, by themselves, proof of root.
 
 ---
 

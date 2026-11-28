@@ -557,6 +557,7 @@ for `pod install`), set in the shell that runs `bun run release`.
 ### Signal severity policy
 - Evidence-backed signals ship at proposed weight; **hypothesis** signals ship low (5–10), raised only after clean-device FP fixtures; known-FP signals carry `reliability < 0.8`.
 - No new signal may be the sole basis for `compromised = true` until measured on device.
+- `android.props.ro_modified` (low 10, reliability 0.50) is a hypothesis signal: non-zero bionic serial counter (`serial & 0xffffff`, `kLongFlag` skipped) on a watchlisted `ro.*` property (`READ_ONLY_PROPERTY_WATCHLIST` in `cpp/ProcParsers.hpp` — props reset by ≥2 of PlayIntegrityFork/Specter/AlwaysStrong; build-identity props excluded because custom-ROM `vendor_init` `property_override()` rewrites them). Mechanism source-verified (bionic `Update()`, init `PROP_ERROR_READ_ONLY_PROPERTY`); Zygisk Assistant `doMrProp` erases it. The trailing-bytes-after-NUL variant is not shipped (needs raw `prop_info` layout reads). Tests: `cpp/tests/PropertySerialTests.cpp`.
 - `android.install.origin.other` (low 10, reliability 0.35) is a hypothesis signal — the installer of record is explicit-setup spoofable and absent on ADB/system installs, so it must not become sole-basis. Its informational, never-scored complement is the `getInstallOrigin()` getter.
 - Signal ids are public contract: never rename/reuse; weight/severity tuning allowed.
 
@@ -578,6 +579,8 @@ for `pod install`), set in the shell that runs `bun run release`.
 - `android.selinux.spoofed` — circumstantial inference fires on legit custom ROMs.
 - `setprop` self-check (`props.writable_ro`) — unknown FP/FN profile.
 - Namespace diff via `/proc/1/mountinfo` — unreadable on stock Android (dead code); future reshape: `statx(2)` with `STATX_ATTR_MOUNT_ROOT`.
+- `/data` `errors=` vs ext4 superblock mismatch (the trace Zygisk Assistant's `doRemount` repairs) — the superblock side requires opening the raw block device, which untrusted apps cannot; mountinfo alone has no baseline, and modern `/data` is usually f2fs.
+- `libnativebridge.so` `had_error` byte (Zygisk Assistant's `doHideZygisk`) — only Magisk's built-in native-bridge Zygisk sets it (ZygiskNext/ReZygisk/NeoZygisk inject via ptrace), the flag is a non-exported static located heuristically, and upstream calls its own reset "not guaranteed".
 - Abstract-socket probes (`@ksud`/`@apd`) — KernelSU moved su to a kernel supercall; Magisk's daemon socket is filesystem-backed under its randomized DenyList-hidden tmpdir; no verifiable ground truth.
 
 ### Deferred (needs server — pairs with `enablePlayIntegrity`)

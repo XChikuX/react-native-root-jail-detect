@@ -55,6 +55,12 @@ namespace margelo::nitro::rootjaildetect {
   /// Extended property probe including Magisk leaks and consistency checks.
   std::vector<ProcFinding> probeSystemAttributes() noexcept;
 
+  /// Read the bionic serial of each `READ_ONLY_PROPERTY_WATCHLIST` entry via
+  /// `__system_property_find()` / `__system_property_serial()` and run the pure
+  /// `parseReadOnlyPropertySerials()` rule. Properties that are absent or not
+  /// readable from the app's SELinux context are skipped (never a detection).
+  std::vector<ProcFinding> probeReadOnlyPropertySerials() noexcept;
+
   /// Enumerate readable Magisk module manifests. The result distinguishes an
   /// unreadable directory from a readable empty directory.
   ModuleProbeResult probeMagiskModules() noexcept;

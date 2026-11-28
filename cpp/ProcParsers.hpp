@@ -14,6 +14,7 @@
 #pragma once
 
 #include <chrono>
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
@@ -109,6 +110,56 @@ namespace margelo::nitro::rootjaildetect {
   /// Matching uses the module id (exact, case-insensitive) for evidence-backed
   /// ids plus legacy substring tokens over "<id> <name>".
   std::vector<ProcFinding> classifyMagiskModule(const MagiskModule& module) noexcept;
+
+  /// One `ro.*` property's bionic serial, read via `__system_property_serial()`.
+  struct PropertySerialSample final {
+    std::string name;
+    uint32_t serial = 0;
+  };
+
+  /// Security-relevant `ro.*` properties that at least two of PlayIntegrityFork
+  /// (osm0sis), Specter (dpejoh) and AlwaysStrong (Evokerr) rewrite with
+  /// `resetprop`. Build-identity props (fingerprint, product.*, security_patch)
+  /// are deliberately excluded: custom-ROM `vendor_init` `property_override()`
+  /// rewrites those routinely.
+  inline constexpr std::string_view READ_ONLY_PROPERTY_WATCHLIST[] = {
+    "ro.debuggable",
+    "ro.force.debuggable",
+    "ro.secure",
+    "ro.adb.secure",
+    "ro.build.selinux",
+    "ro.bootmode",
+    "ro.is_ever_orange",
+    "ro.secureboot.lockstate",
+    "ro.warranty_bit",
+    "ro.vendor.warranty_bit",
+    "ro.vendor.boot.warranty_bit",
+    "ro.boot.warranty_bit",
+    "ro.boot.verifiedbootstate",
+    "ro.boot.vbmeta.device_state",
+    "ro.boot.vbmeta.digest",
+    "ro.boot.flash.locked",
+    "ro.boot.veritymode",
+    "ro.boot.veritymode.managed",
+    "ro.boot.verifiedbooterror",
+    "ro.boot.verifyerrorpart",
+    "ro.boot.selinux",
+  };
+
+  /// Detect `ro.*` properties whose bionic update counter is non-zero.
+  ///
+  /// bionic `SystemProperties::Update()` stores
+  /// `(len << 24) | ((serial + 1) & 0xffffff)`, while `Add()` leaves the low 24
+  /// bits at zero (except `prop_info::kLongFlag`, bit 16, for long values).
+  /// AOSP init rejects updates to existing `ro.*` properties
+  /// (`PROP_ERROR_READ_ONLY_PROPERTY`), so a non-zero counter means the value
+  /// was rewritten outside init's write-once path (e.g. `resetprop`).
+  /// Long-value properties, non-`ro.*` names, and the `0xFFFFFFFF` error
+  /// sentinel are skipped. Returns at most one `android.props.ro_modified`
+  /// finding whose evidence lists the modified property names.
+  std::vector<ProcFinding> parseReadOnlyPropertySerials(
+    const std::vector<PropertySerialSample>& samples
+  ) noexcept;
 
   /// Parse the system-property cross-checks without touching Android APIs.
   std::vector<ProcFinding> parseSystemAttributeInconsistencies(

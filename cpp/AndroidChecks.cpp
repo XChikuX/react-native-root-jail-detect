@@ -372,6 +372,15 @@ namespace margelo::nitro::rootjaildetect {
           // PackageManager probe failed; not a detection.
         }
         try {
+          // Custom-ROM system apps (FLAG_SYSTEM enforced on the Kotlin edge).
+          // Same public ids as the property markers; Scoring dedupes by id.
+          appendFindings(result.signals,
+                         classifyCustomRomPackages(probe->getInstalledCustomRomPackages()),
+                         includeEvidence);
+        } catch (...) {
+          // PackageManager probe failed; not a detection.
+        }
+        try {
           const std::optional<std::string> installer = probe->getInstallerPackageName();
           // A missing (or empty) installer record is normal for system/ADB
           // installs and can also occur after the installer app was

@@ -143,8 +143,10 @@ const signalReasons: Record<string, string> = {
   'android.addon_d.magisk': 'A Magisk persistence script was found under addon.d.',
   'android.install_recovery': 'The Android install-recovery script is present.',
   'android.hosts.writable': 'The system hosts file is writable by the app process.',
-  'android.custom_rom': 'Android properties identify a custom ROM.',
-  'android.lineage': 'Android properties identify LineageOS.',
+  'android.custom_rom':
+    'Android properties or system packages identify a custom ROM.',
+  'android.lineage':
+    'Android properties or platform packages identify LineageOS.',
   'android.lsposed.cache': 'An LSPosed cache or module marker is accessible.',
   'android.maps.anon_injection': 'A cluster of executable anonymous memory mappings was found.',
   'android.props.inconsistent_debuggable': 'Android build properties disagree about debuggable state.',

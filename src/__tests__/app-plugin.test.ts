@@ -106,6 +106,9 @@ describe('app.plugin.js', () => {
         expect(addedPackages).toContain('com.rifsxd.ksunext');
         expect(addedPackages).toContain('com.sukisu.ultra');
         expect(addedPackages).toContain('com.sukisu.nova');
+        expect(addedPackages).toContain('org.lineageos.updater');
+        expect(addedPackages).toContain('app.seamlessupdate.client');
+        expect(addedPackages).toContain('foundation.e.apps');
         expect(addedPackages).toContain('me.bmax.apatch');
         expect(addedPackages).toContain('org.lsposed.manager');
 

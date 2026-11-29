@@ -111,6 +111,19 @@ namespace margelo::nitro::rootjaildetect {
   /// ids plus legacy substring tokens over "<id> <name>".
   std::vector<ProcFinding> classifyMagiskModule(const MagiskModule& module) noexcept;
 
+  /// Map custom-ROM system packages (returned by the Kotlin
+  /// `getInstalledCustomRomPackages()` edge, which already enforces
+  /// FLAG_SYSTEM) onto the existing provenance signals:
+  ///   - any recognised package        -> `android.custom_rom`
+  ///   - LineageOS platform packages   -> also `android.lineage`
+  ///     (`lineageos.platform`, `org.lineageos.lineagesettings`,
+  ///     `org.lineageos.lineageparts`; app-level `org.lineageos.*` packages are
+  ///     reused by non-Lineage ROMs such as CalyxOS, so they do not imply it).
+  /// Unrecognised names are ignored. Evidence lists up to three packages.
+  std::vector<ProcFinding> classifyCustomRomPackages(
+    const std::vector<std::string>& packages
+  ) noexcept;
+
   /// One `ro.*` property's bionic serial, read via `__system_property_serial()`.
   struct PropertySerialSample final {
     std::string name;

@@ -27,6 +27,10 @@ std::vector<std::string> HybridPackageManagerProbe::getInstalledRiskyPackages() 
   return {};
 }
 
+std::vector<std::string> HybridPackageManagerProbe::getInstalledCustomRomPackages() {
+  return {};
+}
+
 std::optional<std::string> HybridPackageManagerProbe::getInstallerPackageName() {
   // iOS and host builds have no public installer-origin API.
   return std::nullopt;

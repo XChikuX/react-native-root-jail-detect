@@ -1,5 +1,6 @@
 package com.margelo.nitro.rootjaildetect
 
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.annotation.Keep
@@ -26,6 +27,10 @@ class HybridPackageManagerProbe : HybridPackageManagerProbeSpec() {
 
   override fun getInstalledRiskyPackages(): Array<String> {
     return queryPackages(riskyApps)
+  }
+
+  override fun getInstalledCustomRomPackages(): Array<String> {
+    return querySystemPackages(customRomSystemPackages)
   }
 
   override fun getInstallerPackageName(): String? {
@@ -90,6 +95,66 @@ class HybridPackageManagerProbe : HybridPackageManagerProbeSpec() {
       "cc.madkite.freedom" to "Freedom",
       "com.ramdroid.appquarantinepro" to "App Quarantine Pro",
     )
+
+  // Custom-ROM-only system apps. Every id was read from the upstream manifest or
+  // gradle namespace. Apps also distributed through Play/F-Droid (GrapheneOS
+  // Camera/PDF Viewer/Auditor, F-Droid Etar `ws.xsoh.etar`) are deliberately
+  // excluded, and every hit must additionally carry FLAG_SYSTEM.
+  private val customRomSystemPackages = mapOf(
+      // LineageOS (LineageOS/android_packages_apps_*, android_lineage-sdk).
+      // org.lineageos.updater is also shipped by crDroid, DerpFest, AxionOS and
+      // ArrowOS forks; org.lineageos.setupwizard by CalyxOS.
+      "lineageos.platform" to "LineageOS platform SDK",
+      "org.lineageos.lineagesettings" to "LineageOS settings provider",
+      "org.lineageos.lineageparts" to "LineageOS Parts",
+      "org.lineageos.updater" to "LineageOS Updater",
+      "org.lineageos.setupwizard" to "LineageOS Setup Wizard",
+      "org.lineageos.jelly" to "LineageOS Jelly",
+      "org.lineageos.recorder" to "LineageOS Recorder",
+      "org.lineageos.audiofx" to "LineageOS AudioFX",
+      "org.lineageos.eleven" to "LineageOS Eleven",
+      "org.lineageos.aperture" to "LineageOS Aperture",
+      "org.lineageos.glimpse" to "LineageOS Glimpse",
+      "org.lineageos.twelve" to "LineageOS Twelve",
+      "org.lineageos.etar" to "LineageOS Etar",
+      // GrapheneOS; app.seamlessupdate.client is also CalyxOS's updater.
+      "app.seamlessupdate.client" to "GrapheneOS/CalyxOS Updater",
+      "app.grapheneos.apps" to "GrapheneOS Apps",
+      "app.grapheneos.setupwizard" to "GrapheneOS Setup Wizard",
+      "app.grapheneos.gmscompat" to "GrapheneOS GmsCompat",
+      // Seedvault backup (LineageOS, CalyxOS); platform-signed system app.
+      "com.stevesoltys.seedvault" to "Seedvault",
+      // /e/OS (gitlab.e.foundation/e/os).
+      "foundation.e.apps" to "/e/OS App Lounge",
+      "foundation.e.blisslauncher" to "/e/OS BlissLauncher",
+      // Other ROM updaters.
+      "org.evolution.updater" to "Evolution X Updater",
+      "org.evolution.ota" to "Evolution X Updates (legacy)",
+      "net.pixelos.ota" to "PixelOS Updater",
+      "com.matrixx.updater" to "Project Matrixx Updater",
+    )
+
+  private fun querySystemPackages(packages: Map<String, String>): Array<String> {
+    val context = NitroModules.applicationContext ?: return emptyArray()
+    val packageManager = context.packageManager
+    val installedPackages = mutableListOf<String>()
+    for ((packageName, _) in packages) {
+      try {
+        @Suppress("DEPRECATION")
+        val info = packageManager.getApplicationInfo(packageName, 0)
+        if ((info.flags and ApplicationInfo.FLAG_SYSTEM) != 0) {
+          installedPackages.add(packageName)
+        }
+      } catch (e: PackageManager.NameNotFoundException) {
+        // Package not installed, continue
+      } catch (e: SecurityException) {
+        // Package visibility or host policy can deny the query.
+      } catch (e: RuntimeException) {
+        // Binder failures must not abort the remaining lookups.
+      }
+    }
+    return installedPackages.toTypedArray()
+  }
 
   private fun queryPackages(packages: Map<String, String>): Array<String> {
     val context = NitroModules.applicationContext ?: return emptyArray()

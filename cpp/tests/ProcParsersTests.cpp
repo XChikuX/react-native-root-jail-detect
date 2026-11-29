@@ -160,6 +160,41 @@ int main() {
     assert(scanMountsForRootArtifacts("", "").empty());
   }
 
+  // KernelSU metamodule mounts use the exact source "KSU" (KernelSU
+  // website/docs/guide/metamodule.md). Matched on the source field only.
+  {
+    constexpr std::string_view mountinfo =
+      "36 30 0:40 / /system/bin ro,relatime shared:5 - overlay KSU "
+      "ro,lowerdir=/mnt/modules/a:/system/bin\n";
+    const auto findings = scanMountsForRootArtifacts(mountinfo, "");
+    assert(findings.size() == 1);
+    assert(findings.front().signalId == SignalId::ANDROID_MOUNT_MAGISK);
+    assert(findings.front().evidence == "kernelsu-mount-source");
+  }
+  {
+    constexpr std::string_view mounts = "KSU /system/bin overlay ro,relatime 0 0\n";
+    const auto findings = scanMountsForRootArtifacts("", mounts);
+    assert(findings.size() == 1);
+    assert(findings.front().evidence == "kernelsu-mount-source");
+  }
+  // Deduplicates with an explicit token already seen (one signal total).
+  {
+    constexpr std::string_view mountinfo =
+      "1 1 0:1 / /system rw - tmpfs magisk rw\n"
+      "2 1 0:2 / /vendor/bin rw - overlay KSU rw\n";
+    assert(scanMountsForRootArtifacts(mountinfo, "").size() == 1);
+  }
+  // Not matched: "KSU" outside the source field, or as a longer source name.
+  {
+    constexpr std::string_view mountinfo =
+      "1 1 0:1 / /KSU rw - ext4 /dev/block/dm-0\n"
+      "2 1 0:2 / /mnt/x rw - tmpfs KSUX rw\n"
+      "3 1 0:3 / /mnt/y rw - tmpfs tmpfs rw,KSU\n";
+    assert(scanMountsForRootArtifacts(mountinfo, "").empty());
+    constexpr std::string_view mounts = "/dev/block/KSU /mnt/z ext4 rw 0 0\n";
+    assert(scanMountsForRootArtifacts("", mounts).empty());
+  }
+
   // ---- Mount metadata: Magisk chain ---------------------------------------
   // The chain heuristic requires >= 3 suspicious layers.
   {
@@ -293,6 +328,49 @@ int main() {
     // Unrelated modules produce nothing.
     assert(ids({"busybox-ndk", "BusyBox for Android NDK", "", ""}).empty());
     assert(ids({"", "", "", ""}).empty());
+  }
+
+  // ---- Custom-ROM system packages ----------------------------------------
+  {
+    using V = std::vector<std::string>;
+    assert(classifyCustomRomPackages(V{}).empty());
+    // Unknown names from the edge are ignored.
+    assert(classifyCustomRomPackages(V{"com.example.app", "org.lineageos.unknown"}).empty());
+    // App-level LineageOS package: custom ROM, but not necessarily LineageOS
+    // (CalyxOS reuses org.lineageos.setupwizard).
+    {
+      const auto f = classifyCustomRomPackages(V{"org.lineageos.setupwizard"});
+      assert(f.size() == 1);
+      assert(f.front().signalId == SignalId::ANDROID_CUSTOM_ROM);
+      assert(f.front().evidence == "custom-rom-package:org.lineageos.setupwizard");
+    }
+    // LineageOS platform package: custom ROM + LineageOS.
+    {
+      const auto f = classifyCustomRomPackages(V{"lineageos.platform", "org.lineageos.updater"});
+      assert(f.size() == 2);
+      assert(f[0].signalId == SignalId::ANDROID_CUSTOM_ROM);
+      assert(f[0].evidence == "custom-rom-package:lineageos.platform,org.lineageos.updater");
+      assert(f[1].signalId == SignalId::ANDROID_LINEAGE);
+    }
+    // GrapheneOS / CalyxOS / /e/OS / other ROMs: custom ROM only.
+    for (const char* pkg : {"app.seamlessupdate.client", "app.grapheneos.gmscompat",
+                            "com.stevesoltys.seedvault", "foundation.e.apps",
+                            "org.evolution.updater", "net.pixelos.ota"}) {
+      const auto f = classifyCustomRomPackages(V{pkg});
+      assert(f.size() == 1);
+      assert(f.front().signalId == SignalId::ANDROID_CUSTOM_ROM);
+    }
+    // Store-distributed GrapheneOS apps are not on the list.
+    assert(classifyCustomRomPackages(V{"app.attestation.auditor", "app.grapheneos.camera",
+                                       "app.grapheneos.pdfviewer", "ws.xsoh.etar"}).empty());
+    // Evidence is capped at three names and duplicates collapse.
+    {
+      const auto f = classifyCustomRomPackages(V{
+        "org.lineageos.jelly", "org.lineageos.jelly", "org.lineageos.recorder",
+        "org.lineageos.audiofx", "org.lineageos.eleven", "org.lineageos.twelve"});
+      assert(f.front().evidence ==
+             "custom-rom-package:org.lineageos.jelly,org.lineageos.recorder,org.lineageos.audiofx,+2");
+    }
   }
 
   // ---- System-property cross-checks ---------------------------------------

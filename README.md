@@ -466,10 +466,10 @@ Leave `includeEvidence` disabled (the default) in production. The redacted hints
 | high | `android.network.frida` | 30 | Frida server responding on loopback 27042 |
 | high | `android.network.ssh` | 30 | SSH server responding on loopback |
 | low | `android.network.adb` | 10 | ADB daemon on loopback (emulator / rare TCP-mode adbd) |
-| medium | `android.root_manager.dir` | 20 | Root-manager directory accessible |
+| medium | `android.root_manager.dir` | 20 | Root-manager directory or Magisk tmp-dir entry accessible (`/data/adb/{magisk,modules}`, `/sbin` or `/debug_ramdisk` `magisk` / `.magisk` / `resetprop`) |
 | medium | `android.bootloader.unlocked` | 20 | Unlocked bootloader / verified boot orange |
 | medium | `android.emulator` | 20 | Android emulator indicators |
-| low | `android.su.binary` | 10 | `su` binary at conventional location |
+| low | `android.su.binary` | 10 | `su` binary at conventional location (including Magisk's `/sbin/su` and `/debug_ramdisk/su` applets) |
 | low | `android.build.test_keys` | 10 | `ro.build.tags` reports `test-keys` |
 | low | `android.build.debuggable` | 5 | `ro.debuggable` set (dev build or Shamiko) |
 | low | `android.build.adb_root` | 5 | `service.adb.root` set (dev build or Shamiko) |

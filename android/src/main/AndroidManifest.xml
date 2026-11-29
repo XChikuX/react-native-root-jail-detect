@@ -35,5 +35,30 @@
     <package android:name="com.cih.game_cih" />
     <package android:name="cc.madkite.freedom" />
     <package android:name="com.ramdroid.appquarantinepro" />
+    <!-- Custom-ROM system apps (provenance; FLAG_SYSTEM enforced in code) -->
+    <package android:name="lineageos.platform" />
+    <package android:name="org.lineageos.lineagesettings" />
+    <package android:name="org.lineageos.lineageparts" />
+    <package android:name="org.lineageos.updater" />
+    <package android:name="org.lineageos.setupwizard" />
+    <package android:name="org.lineageos.jelly" />
+    <package android:name="org.lineageos.recorder" />
+    <package android:name="org.lineageos.audiofx" />
+    <package android:name="org.lineageos.eleven" />
+    <package android:name="org.lineageos.aperture" />
+    <package android:name="org.lineageos.glimpse" />
+    <package android:name="org.lineageos.twelve" />
+    <package android:name="org.lineageos.etar" />
+    <package android:name="app.seamlessupdate.client" />
+    <package android:name="app.grapheneos.apps" />
+    <package android:name="app.grapheneos.setupwizard" />
+    <package android:name="app.grapheneos.gmscompat" />
+    <package android:name="com.stevesoltys.seedvault" />
+    <package android:name="foundation.e.apps" />
+    <package android:name="foundation.e.blisslauncher" />
+    <package android:name="org.evolution.updater" />
+    <package android:name="org.evolution.ota" />
+    <package android:name="net.pixelos.ota" />
+    <package android:name="com.matrixx.updater" />
   </queries>
 </manifest>

@@ -26,6 +26,7 @@ class HybridPackageManagerProbe final : public HybridPackageManagerProbeSpec {
   std::vector<std::string> getInstalledRootPackages() override;
   std::vector<std::string> getInstalledHidingPackages() override;
   std::vector<std::string> getInstalledRiskyPackages() override;
+  std::vector<std::string> getInstalledCustomRomPackages() override;
   std::optional<std::string> getInstallerPackageName() override;
 
  public:

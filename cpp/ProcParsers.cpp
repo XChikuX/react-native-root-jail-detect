@@ -247,6 +247,19 @@ namespace margelo::nitro::rootjaildetect {
       bool valid = false;
     };
 
+    template <typename Fn>
+    void forEachLine(std::string_view content, Fn&& fn) {
+      size_t lineStart = 0;
+      for (size_t i = 0; i <= content.size(); ++i) {
+        if (i == content.size() || content[i] == '\n') {
+          if (i > lineStart) {
+            fn(content.substr(lineStart, i - lineStart));
+          }
+          lineStart = i + 1;
+        }
+      }
+    }
+
     MountinfoLine parseMountinfoLine(std::string_view line) noexcept {
       MountinfoLine parsed;
       std::vector<std::string_view> fields;
@@ -614,6 +627,66 @@ namespace margelo::nitro::rootjaildetect {
     return findings;
   }
 
+  std::vector<ProcFinding> classifyCustomRomPackages(
+    const std::vector<std::string>& packages
+  ) noexcept {
+    // Mirror of the Kotlin `customRomSystemPackages` list (ids verified from
+    // upstream manifests / gradle namespaces). Kept here so the C++ side never
+    // trusts an arbitrary string from the edge.
+    constexpr std::string_view kKnown[] = {
+      "lineageos.platform", "org.lineageos.lineagesettings", "org.lineageos.lineageparts",
+      "org.lineageos.updater", "org.lineageos.setupwizard", "org.lineageos.jelly",
+      "org.lineageos.recorder", "org.lineageos.audiofx", "org.lineageos.eleven",
+      "org.lineageos.aperture", "org.lineageos.glimpse", "org.lineageos.twelve",
+      "org.lineageos.etar",
+      "app.seamlessupdate.client", "app.grapheneos.apps", "app.grapheneos.setupwizard",
+      "app.grapheneos.gmscompat",
+      "com.stevesoltys.seedvault",
+      "foundation.e.apps", "foundation.e.blisslauncher",
+      "org.evolution.updater", "org.evolution.ota", "net.pixelos.ota", "com.matrixx.updater",
+    };
+    constexpr std::string_view kLineagePlatform[] = {
+      "lineageos.platform", "org.lineageos.lineagesettings", "org.lineageos.lineageparts",
+    };
+    constexpr size_t kMaxEvidence = 3;
+
+    std::vector<std::string_view> matched;
+    bool lineage = false;
+    for (const auto& package : packages) {
+      const std::string_view name(package);
+      if (std::find(std::begin(kKnown), std::end(kKnown), name) == std::end(kKnown)) {
+        continue;
+      }
+      if (std::find(matched.begin(), matched.end(), name) != matched.end()) {
+        continue;
+      }
+      matched.push_back(name);
+      if (std::find(std::begin(kLineagePlatform), std::end(kLineagePlatform), name) !=
+          std::end(kLineagePlatform)) {
+        lineage = true;
+      }
+    }
+    if (matched.empty()) {
+      return {};
+    }
+    std::string evidence = "custom-rom-package:";
+    for (size_t i = 0; i < matched.size() && i < kMaxEvidence; ++i) {
+      if (i > 0) {
+        evidence += ',';
+      }
+      evidence += matched[i];
+    }
+    if (matched.size() > kMaxEvidence) {
+      evidence += ",+" + std::to_string(matched.size() - kMaxEvidence);
+    }
+    std::vector<ProcFinding> findings;
+    findings.push_back(ProcFinding{SignalId::ANDROID_CUSTOM_ROM, evidence});
+    if (lineage) {
+      findings.push_back(ProcFinding{SignalId::ANDROID_LINEAGE, "lineage-platform-package-present"});
+    }
+    return findings;
+  }
+
   std::vector<ProcFinding> parseReadOnlyPropertySerials(
     const std::vector<PropertySerialSample>& samples
   ) noexcept {
@@ -721,6 +794,38 @@ namespace margelo::nitro::rootjaildetect {
               findings, seen, /*usePathnameOnly=*/false);
     scanLines(mountsContent, K_MOUNT_PATTERNS, sizeof(K_MOUNT_PATTERNS) / sizeof(K_MOUNT_PATTERNS[0]),
               findings, seen, /*usePathnameOnly=*/false);
+
+    // KernelSU module mounts carry the exact mount source "KSU": the KernelSU
+    // metamodule contract (website/docs/guide/metamodule.md) requires every
+    // metamodule to set source/device "KSU", and Zygisk Assistant unmounts by
+    // that same source name. The `kernelsu` substring token above never sees
+    // it, and a case-insensitive "ksu" substring would be too broad, so the
+    // source field is compared exactly (mountinfo: after the `-` separator;
+    // /proc/mounts: first column).
+    constexpr std::string_view kKernelSuSource = "KSU";
+    bool kernelSuSource = false;
+    forEachLine(mountinfoContent, [&](std::string_view line) {
+      if (!kernelSuSource) {
+        const MountinfoLine parsed = parseMountinfoLine(line);
+        kernelSuSource = parsed.valid && parsed.source == kKernelSuSource;
+      }
+    });
+    forEachLine(mountsContent, [&](std::string_view line) {
+      if (!kernelSuSource) {
+        size_t start = 0;
+        while (start < line.size() && std::isspace(static_cast<unsigned char>(line[start]))) {
+          ++start;
+        }
+        size_t end = start;
+        while (end < line.size() && !std::isspace(static_cast<unsigned char>(line[end]))) {
+          ++end;
+        }
+        kernelSuSource = line.substr(start, end - start) == kKernelSuSource;
+      }
+    });
+    if (kernelSuSource) {
+      recordOnce(findings, seen, SignalId::ANDROID_MOUNT_MAGISK, "kernelsu-mount-source");
+    }
     return findings;
   }
 

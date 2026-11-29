@@ -43,6 +43,10 @@ abstract class HybridPackageManagerProbeSpec: HybridObject() {
   
   @DoNotStrip
   @Keep
+  abstract fun getInstalledCustomRomPackages(): Array<String>
+  
+  @DoNotStrip
+  @Keep
   abstract fun getInstallerPackageName(): String?
 
   // Default implementation of `HybridObject.toString()`

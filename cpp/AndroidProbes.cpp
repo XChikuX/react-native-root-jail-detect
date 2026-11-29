@@ -28,10 +28,24 @@ namespace margelo::nitro::rootjaildetect {
     // Known root-manager application/data directories. These are conventionally
     // created by Magisk and similar managers; presence is a medium signal, not
     // proof, because paths can be hidden or renamed.
+    //
+    // Magisk tmp dir: `MagiskInit::patch_ro_root()` uses `/sbin` when it exists
+    // and otherwise `/debug_ramdisk` (the common layout on Android 11+ devices
+    // without `/sbin`); `setup_tmp()` / `extract_files()` populate it with the
+    // `magisk` binary, the `.magisk` internal dir (INTLROOT), and `su` /
+    // `resetprop` applet symlinks. Magisk's own `get_magisk_tmp()` locates
+    // itself with `access("/debug_ramdisk/.magisk")`. Only these entries are
+    // probed: a bare, empty `/debug_ramdisk` directory ships on stock devices
+    // as the debug-ramdisk mount point and is NOT evidence. DenyList unmounts
+    // the tmp dir for denylisted apps, so these fire only outside DenyList.
     constexpr std::string_view K_ROOT_MANAGER_DIRS[] = {
       "/data/adb/magisk",
       "/data/adb/modules",
       "/sbin/magisk",
+      "/sbin/.magisk",
+      "/debug_ramdisk/magisk",
+      "/debug_ramdisk/.magisk",
+      "/debug_ramdisk/resetprop",
       "/data/data/com.topjohnwu.magisk",
       "/system/app/Superuser.apk",
       "/system/xbin/daemonsu",
@@ -43,6 +57,7 @@ namespace margelo::nitro::rootjaildetect {
       "/system/bin/su",
       "/system/xbin/su",
       "/sbin/su",
+      "/debug_ramdisk/su",
       "/system/sd/xbin/su",
       "/system/bin/failsafe/su",
       "/data/local/xbin/su",

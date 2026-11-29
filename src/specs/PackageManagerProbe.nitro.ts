@@ -21,6 +21,13 @@ export interface PackageManagerProbe extends HybridObject<{ ios: 'c++'; android:
   getInstalledRiskyPackages(): string[];
 
   /**
+   * Check for custom-ROM-only system apps (updaters, setup wizards, platform
+   * packages). Only packages installed with `ApplicationInfo.FLAG_SYSTEM` are
+   * returned, so a user-sideloaded copy never counts. Provenance, not root.
+   */
+  getInstalledCustomRomPackages(): string[];
+
+  /**
    * Returns the installer package recorded for this app, when Android provides
    * one. A missing value is unknown (for example, ADB or system installs), not
    * proof of sideloading.

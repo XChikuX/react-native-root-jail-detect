@@ -455,7 +455,7 @@ Leave `includeEvidence` disabled (the default) in production. The redacted hints
 
 | Severity | Signal ID | Weight | Description |
 | --- | --- | ---: | --- |
-| high | `android.mount.magisk` | 35 | Magisk / KernelSU / APatch mount overlay |
+| high | `android.mount.magisk` | 35 | Magisk / KernelSU / APatch mount overlay (root-framework tokens in `/proc/self/mountinfo` or `/proc/self/mounts`, or the exact KernelSU mount source `KSU`) |
 | high | `android.maps.zygisk` | 30 | Zygisk library mapped in process memory |
 | high | `android.maps.lsposed` | 30 | LSPosed / Xposed library mapped in memory |
 | high | `android.maps.frida` | 30 | Frida agent / artifact mapped in memory |
@@ -466,10 +466,10 @@ Leave `includeEvidence` disabled (the default) in production. The redacted hints
 | high | `android.network.frida` | 30 | Frida server responding on loopback 27042 |
 | high | `android.network.ssh` | 30 | SSH server responding on loopback |
 | low | `android.network.adb` | 10 | ADB daemon on loopback (emulator / rare TCP-mode adbd) |
-| medium | `android.root_manager.dir` | 20 | Root-manager directory accessible |
+| medium | `android.root_manager.dir` | 20 | Root-manager directory or Magisk tmp-dir entry accessible (`/data/adb/{magisk,modules}`, `/sbin` or `/debug_ramdisk` `magisk` / `.magisk` / `resetprop`) |
 | medium | `android.bootloader.unlocked` | 20 | Unlocked bootloader / verified boot orange |
 | medium | `android.emulator` | 20 | Android emulator indicators |
-| low | `android.su.binary` | 10 | `su` binary at conventional location |
+| low | `android.su.binary` | 10 | `su` binary at conventional location (including Magisk's `/sbin/su` and `/debug_ramdisk/su` applets) |
 | low | `android.build.test_keys` | 10 | `ro.build.tags` reports `test-keys` |
 | low | `android.build.debuggable` | 5 | `ro.debuggable` set (dev build or Shamiko) |
 | low | `android.build.adb_root` | 5 | `service.adb.root` set (dev build or Shamiko) |
@@ -486,8 +486,8 @@ Leave `includeEvidence` disabled (the default) in production. The redacted hints
 | medium | `android.addon_d.magisk` | 20 | Magisk persistence script under `/system/addon.d` |
 | low | `android.install_recovery` | 5 | Conventional install-recovery script present (weak, stock-compatible marker) |
 | low | `android.hosts.writable` | 5 | System hosts file is writable by the app process |
-| low | `android.custom_rom` | 5 | Custom-ROM property marker (provenance, not root proof) |
-| low | `android.lineage` | 5 | LineageOS property marker (provenance, not root proof) |
+| low | `android.custom_rom` | 5 | Custom-ROM property marker, or a custom-ROM-only **system** app (LineageOS and forks, GrapheneOS, CalyxOS, /e/OS, Evolution X, PixelOS, Seedvault…) — provenance, not root proof |
+| low | `android.lineage` | 5 | LineageOS property marker or LineageOS platform package (`lineageos.platform`, `org.lineageos.lineagesettings`, `org.lineageos.lineageparts`) — provenance, not root proof |
 | low | `android.lsposed.cache` | 10 | Accessible LSPosed cache/module marker (candidate corroboration) |
 | low | `android.maps.anon_injection` | 10 | Cluster of ≥2 unnamed executable mappings (hypothesis, fixture-gated; named ART/JIT regions excluded) |
 | low | `android.props.inconsistent_debuggable` | 5 | Debuggable/build-type or secure-property inconsistency (hypothesis) |
@@ -525,7 +525,7 @@ Signal ids are part of the public contract — they are never renamed or reused 
 
 The Android PackageManager lists are subject to Android package visibility and to hiding tools such as Hide My Applist. A package that is not returned is not proof that it is absent. Similarly, `/data/adb/modules` is commonly unreadable to ordinary app UIDs; that state is reported as unavailable rather than clean, so the module-manifest signals (`android.modules.*` and the manifest path of `android.zygisk.variant.*`) are corroboration that usually only fires on permissive or misconfigured SELinux policies. NeoZygisk shares the `zygisksu` module id with Zygisk Next and is intentionally not attributed to Zygisk Next.
 
-`android.props.ro_modified` relies on AOSP `init` treating `ro.*` properties as write-once: rewriting one (as `resetprop` does) leaves a non-zero update counter in its bionic serial. Only verified-boot and debug-state properties are watched. Custom-ROM device trees that call `property_override()` from `vendor_init` can trip it without root, and Zygisk Assistant deliberately erases the trace, so it is a hypothesis-weight signal and its absence is not evidence of an unmodified device. The custom-ROM and LineageOS signals identify build provenance and are not, by themselves, proof of root.
+`android.props.ro_modified` relies on AOSP `init` treating `ro.*` properties as write-once: rewriting one (as `resetprop` does) leaves a non-zero update counter in its bionic serial. Only verified-boot and debug-state properties are watched. Custom-ROM device trees that call `property_override()` from `vendor_init` can trip it without root, and Zygisk Assistant deliberately erases the trace, so it is a hypothesis-weight signal and its absence is not evidence of an unmodified device. The custom-ROM and LineageOS signals identify build provenance and are not, by themselves, proof of root. The custom-ROM package check only counts apps installed as **system** apps (`FLAG_SYSTEM`), so a user who sideloads, say, a LineageOS app on a stock phone is not flagged. Some of these ROMs (for example GrapheneOS and CalyxOS) ship with a relocked bootloader and verified boot. Treat `android.custom_rom` as provenance for analytics or policy, not as evidence of compromise.
 
 ---
 

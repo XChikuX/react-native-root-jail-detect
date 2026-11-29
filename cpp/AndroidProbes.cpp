@@ -7,6 +7,7 @@
 
 #if defined(__ANDROID__)
 #include <dirent.h>
+#include <dlfcn.h>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/system_properties.h>
@@ -307,6 +308,17 @@ namespace margelo::nitro::rootjaildetect {
 
   std::vector<ProcFinding> probeReadOnlyPropertySerials() noexcept {
 #if defined(__ANDROID__)
+    // `__system_property_serial(const prop_info*)` is exported by bionic but
+    // intentionally absent from the public NDK headers (serials were exposed
+    // via `__system_property_read_callback`, API 26+). Resolve the symbol at
+    // runtime: null on API 24/25 devices means the serial counters are simply
+    // unavailable for this pass, never a detection.
+    using PropertySerialFn = uint32_t (*)(const prop_info*);
+    const auto serialOf = reinterpret_cast<PropertySerialFn>(
+        ::dlsym(RTLD_DEFAULT, "__system_property_serial"));
+    if (serialOf == nullptr) {
+      return {};
+    }
     std::vector<PropertySerialSample> samples;
     samples.reserve(std::size(READ_ONLY_PROPERTY_WATCHLIST));
     for (const std::string_view name : READ_ONLY_PROPERTY_WATCHLIST) {
@@ -315,7 +327,7 @@ namespace margelo::nitro::rootjaildetect {
       if (info == nullptr) {
         continue;
       }
-      samples.push_back(PropertySerialSample{std::move(key), __system_property_serial(info)});
+      samples.push_back(PropertySerialSample{std::move(key), serialOf(info)});
     }
     return parseReadOnlyPropertySerials(samples);
 #else

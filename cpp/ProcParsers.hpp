@@ -124,7 +124,8 @@ namespace margelo::nitro::rootjaildetect {
     const std::vector<std::string>& packages
   ) noexcept;
 
-  /// One `ro.*` property's bionic serial, read via `__system_property_serial()`.
+  /// One `ro.*` property's bionic serial, read via the runtime-resolved
+  /// `__system_property_serial()` bionic symbol (unavailable pre-API 26).
   struct PropertySerialSample final {
     std::string name;
     uint32_t serial = 0;

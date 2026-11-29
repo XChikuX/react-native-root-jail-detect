@@ -56,7 +56,8 @@ namespace margelo::nitro::rootjaildetect {
   std::vector<ProcFinding> probeSystemAttributes() noexcept;
 
   /// Read the bionic serial of each `READ_ONLY_PROPERTY_WATCHLIST` entry via
-  /// `__system_property_find()` / `__system_property_serial()` and run the pure
+  /// `__system_property_find()` and the runtime-resolved
+  /// `__system_property_serial()` bionic symbol, and run the pure
   /// `parseReadOnlyPropertySerials()` rule. Properties that are absent or not
   /// readable from the app's SELinux context are skipped (never a detection).
   std::vector<ProcFinding> probeReadOnlyPropertySerials() noexcept;

@@ -43,6 +43,13 @@ target_include_directories(
   ../cpp
 )
 
+# dlsym() lives in libdl.so on Android < 30; libdl remains a forwarding stub
+# on API 30+, so linking it is correct across the full minSdk range. Plain
+# (non-keyword) signature because the generated autolinking cmake links this
+# target with the plain signature too, and CMake requires one style per
+# target.
+target_link_libraries(RootJailDetect dl)
+
 # The Android NDK injects `-DANDROID` on the compiler command line, which
 # collides with the `ANDROID` enumerator in the Nitrogen-generated
 # `Platform.hpp` enum (`Platform::ANDROID` -> `Platform::1`). Force-include a

@@ -75,8 +75,8 @@ export interface RootJailDetect
 
   /**
    * Resolve which Android user or profile the app is running in (main user,
-   * work profile, Island/Shelter isolation profile, clone/Private Space/OEM
-   * dual-app profile, or secondary user). See {@linkcode UserProfile} for the
+   * work profile, Island/Shelter isolation profile, another profile such as
+   * a clone profile or Private Space, or a secondary user). See {@linkcode UserProfile} for the
    * values and per-OS-version limits.
    *
    * Returns a Promise because on Android this queries `UserManager` /

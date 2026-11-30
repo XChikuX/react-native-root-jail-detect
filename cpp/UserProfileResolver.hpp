@@ -1,28 +1,32 @@
 ///
 /// UserProfileResolver.hpp
 ///
-/// Pure mapping from the Kotlin `PackageManagerProbe.getUserProfileState()`
-/// token to the public `UserProfile` union. Header-only so the host-side
-/// `native-test` build needs no build-file changes (same pattern as
+/// Pure classification behind the informational `getUserProfile()` getter.
+/// The Kotlin `PackageManagerProbe.getUserProfileState()` edge reports raw
+/// public-API facts as `key=value` pairs joined by `;`; this header parses and
+/// classifies them so every combination is host-testable. Header-only so the
+/// host `native-test` build needs no build-file changes (same pattern as
 /// `IOSMatchers.hpp`).
 ///
-/// Token producer (Android edge, public SDK APIs only):
-///   system            UserManager.isSystemUser()                    (API 17+)
-///   isolation_profile DevicePolicyManager.isProfileOwnerApp() for
-///                     Island / Insular / Shelter                    (API 21+)
-///   managed_profile   UserManager.isManagedProfile()                (API 30+)
-///   profile           UserManager.isProfile() && !managed           (API 33+)
-///   full_user         !isProfile() on a non-HSUM device             (API 33+)
-///   hsum_full_user    !isProfile() and isHeadlessSystemUserMode()   (API 33+)
-///   non_system        not the system user, kind unknown (API < 33)
-///   unknown           probe failure / no context
+/// Facts (a key is omitted when its API does not exist on the OS version):
+///   sdk        Build.VERSION.SDK_INT                                 required
+///   system     UserManager.isSystemUser()            (API 17+)       required
+///   isolation  DevicePolicyManager.isProfileOwnerApp() for Island /
+///              Insular / Shelter                       (API 21+)
+///   managed    UserManager.isManagedProfile()          (API 30+)
+///   hsum       UserManager.isHeadlessSystemUserMode()  (API 31+)
+///   profile    UserManager.isProfile()                 (API 33+)
 ///
-/// Unknown or malformed tokens resolve to UNKNOWN: inability to inspect is
-/// never a claim about the profile.
+/// The Android user id (e.g. 999) is deliberately not an input: it does not
+/// identify the user type. AOSP defines `android.os.usertype.profile.CLONE`,
+/// but OEMs ship their own app-cloning customizations, so classification uses
+/// only what the public APIs report. Malformed input resolves to UNKNOWN:
+/// inability to inspect is never a claim about the profile.
 ///
 
 #pragma once
 
+#include <optional>
 #include <string_view>
 
 #if defined(ROOTJAILDETECT_HOST_TEST)
@@ -47,28 +51,105 @@ namespace margelo::nitro::rootjaildetect {
 
 namespace margelo::nitro::rootjaildetect {
 
-  inline UserProfile resolveUserProfile(std::string_view state) noexcept {
-    if (state == "system" || state == "hsum_full_user") {
-      // On headless-system-user devices the system user never runs apps; a
-      // full, non-profile user is the closest public notion of "main".
+  /// Parsed public-API facts. `std::nullopt` means "API unavailable on this
+  /// OS version" and is never treated as `false`.
+  struct UserProfileFacts final {
+    bool valid = false;
+    int sdk = 0;
+    bool system = false;
+    std::optional<bool> isolation;
+    std::optional<bool> managed;
+    std::optional<bool> hsum;
+    std::optional<bool> profile;
+  };
+
+  inline UserProfileFacts parseUserProfileFacts(std::string_view input) noexcept {
+    UserProfileFacts facts;
+    bool haveSdk = false;
+    bool haveSystem = false;
+    size_t pos = 0;
+    while (pos <= input.size()) {
+      size_t end = input.find(';', pos);
+      if (end == std::string_view::npos) {
+        end = input.size();
+      }
+      const std::string_view pair = input.substr(pos, end - pos);
+      const size_t eq = pair.find('=');
+      if (pair.empty() || eq == std::string_view::npos || eq == 0 || eq + 1 >= pair.size()) {
+        return {};
+      }
+      const std::string_view key = pair.substr(0, eq);
+      const std::string_view value = pair.substr(eq + 1);
+      if (key == "sdk") {
+        int sdk = 0;
+        for (const char c : value) {
+          if (c < '0' || c > '9' || sdk > 1000) {
+            return {};
+          }
+          sdk = sdk * 10 + (c - '0');
+        }
+        facts.sdk = sdk;
+        haveSdk = true;
+      } else {
+        if (value != "0" && value != "1") {
+          return {};
+        }
+        const bool flag = value == "1";
+        if (key == "system") {
+          facts.system = flag;
+          haveSystem = true;
+        } else if (key == "isolation") {
+          facts.isolation = flag;
+        } else if (key == "managed") {
+          facts.managed = flag;
+        } else if (key == "hsum") {
+          facts.hsum = flag;
+        } else if (key == "profile") {
+          facts.profile = flag;
+        }
+        // Unknown flag keys are ignored for forward compatibility.
+      }
+      if (end == input.size()) {
+        break;
+      }
+      pos = end + 1;
+    }
+    facts.valid = haveSdk && haveSystem;
+    return facts;
+  }
+
+  inline UserProfile classifyUserProfile(const UserProfileFacts& facts) noexcept {
+    if (!facts.valid) {
+      return UserProfile::UNKNOWN;
+    }
+    if (facts.system) {
       return UserProfile::PRIMARY;
     }
-    if (state == "isolation_profile") {
+    if (facts.isolation.value_or(false)) {
       return UserProfile::ISOLATION_PROFILE;
     }
-    if (state == "managed_profile") {
+    if (facts.managed.value_or(false)) {
       return UserProfile::WORK_PROFILE;
     }
-    if (state == "profile") {
-      return UserProfile::OTHER_PROFILE;
+    if (facts.profile.has_value()) {
+      if (*facts.profile) {
+        // Any unmanaged profile, e.g. a user of type
+        // android.os.usertype.profile.CLONE, or Private Space.
+        return UserProfile::OTHER_PROFILE;
+      }
+      // A full user. On headless-system-user devices the system user never
+      // runs apps, so a full non-profile user is the closest public notion of
+      // "main"; elsewhere it is a secondary user (e.g. a user of type
+      // android.os.usertype.full.SECONDARY).
+      return facts.hsum.value_or(false) ? UserProfile::PRIMARY : UserProfile::SECONDARY_USER;
     }
-    if (state == "full_user") {
-      return UserProfile::SECONDARY_USER;
-    }
-    if (state == "non_system") {
-      return UserProfile::NON_PRIMARY;
-    }
-    return UserProfile::UNKNOWN;
+    // Not the system user, but `isProfile()` is unavailable (API < 33), so a
+    // profile and a secondary full user cannot be told apart.
+    return UserProfile::NON_PRIMARY;
+  }
+
+  inline UserProfile resolveUserProfile(std::string_view state) noexcept {
+    return classifyUserProfile(parseUserProfileFacts(state));
   }
 
 } // namespace margelo::nitro::rootjaildetect

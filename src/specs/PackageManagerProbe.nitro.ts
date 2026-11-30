@@ -35,10 +35,11 @@ export interface PackageManagerProbe extends HybridObject<{ ios: 'c++'; android:
   getInstallerPackageName(): string | undefined;
 
   /**
-   * Raw user/profile state token for the calling user, resolved to the public
-   * `UserProfile` union by the pure C++ `resolveUserProfile()`:
-   * `system`, `isolation_profile`, `managed_profile`, `profile`, `full_user`,
-   * `hsum_full_user`, `non_system`, or `unknown`.
+   * Raw user/profile facts for the calling user, as `key=value` pairs joined
+   * by `;` (for example `sdk=34;system=0;isolation=0;managed=0;hsum=0;profile=1`),
+   * or `unknown`. Keys whose API is missing on the running OS version are
+   * omitted. Classified into the public `UserProfile` union by the pure C++
+   * `classifyUserProfile()`.
    */
   getUserProfileState(): string;
 }

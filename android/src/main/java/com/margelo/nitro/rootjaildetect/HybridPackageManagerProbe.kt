@@ -37,34 +37,40 @@ class HybridPackageManagerProbe : HybridPackageManagerProbeSpec() {
   }
 
   override fun getUserProfileState(): String {
+    // Report raw platform facts only; the pure C++ `classifyUserProfile()`
+    // (cpp/UserProfileResolver.hpp) decides the public value so every
+    // combination is host-testable. A fact is omitted when its API does not
+    // exist on this OS version — the classifier treats that as "not known",
+    // never as false. The Android user id (e.g. 999) is deliberately not a
+    // fact: it does not identify the user type.
     val context = NitroModules.applicationContext ?: return "unknown"
     return try {
       val userManager = context.getSystemService(Context.USER_SERVICE) as? UserManager
         ?: return "unknown"
+      val sdk = Build.VERSION.SDK_INT
       // API levels below were checked against prebuilts/sdk/<N>/public/api:
       // isSystemUser (<=23), isManagedProfile (30), isHeadlessSystemUserMode
       // (31), isProfile (33); DevicePolicyManager.isProfileOwnerApp (<=23).
-      if (userManager.isSystemUser) {
-        return "system"
-      }
-      val devicePolicyManager =
-        context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
-      if (devicePolicyManager != null &&
-        isolationProfileOwners.any { devicePolicyManager.isProfileOwnerApp(it) }
-      ) {
-        return "isolation_profile"
-      }
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && userManager.isManagedProfile) {
-        return "managed_profile"
-      }
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        return when {
-          userManager.isProfile -> "profile"
-          UserManager.isHeadlessSystemUserMode() -> "hsum_full_user"
-          else -> "full_user"
+      val isSystemUser = userManager.isSystemUser
+      val facts = StringBuilder("sdk=").append(sdk).append(";system=").append(flag(isSystemUser))
+      if (!isSystemUser) {
+        val devicePolicyManager =
+          context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
+        if (devicePolicyManager != null) {
+          val isolation = isolationProfileOwners.any { devicePolicyManager.isProfileOwnerApp(it) }
+          facts.append(";isolation=").append(flag(isolation))
+        }
+        if (sdk >= Build.VERSION_CODES.R) {
+          facts.append(";managed=").append(flag(userManager.isManagedProfile))
+        }
+        if (sdk >= Build.VERSION_CODES.S) {
+          facts.append(";hsum=").append(flag(UserManager.isHeadlessSystemUserMode()))
+        }
+        if (sdk >= Build.VERSION_CODES.TIRAMISU) {
+          facts.append(";profile=").append(flag(userManager.isProfile))
         }
       }
-      "non_system"
+      facts.toString()
     } catch (e: SecurityException) {
       "unknown"
     } catch (e: RuntimeException) {
@@ -72,6 +78,8 @@ class HybridPackageManagerProbe : HybridPackageManagerProbeSpec() {
       "unknown"
     }
   }
+
+  private fun flag(value: Boolean): String = if (value) "1" else "0"
 
   // Profile-owner package ids of privacy-isolation apps, read from upstream
   // build files: Island (oasisfeng/island `applicationId`; its "engine"

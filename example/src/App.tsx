@@ -286,8 +286,9 @@ function App() {
               </View>
               <Text style={styles.resultDescription}>
                 Android: main user (primary), work profile, Island/Insular/
-                Shelter isolation profile, clone/Private Space/OEM dual-app
-                profile, or secondary user. iOS always reports unknown.
+                Shelter isolation profile, another profile (clone, Private
+                Space), or secondary user. OEM app clones report one of the last
+                two depending on the build. iOS always reports unknown.
                 Informational only — does not affect the compromised flag.
               </Text>
             </View>

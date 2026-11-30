@@ -336,7 +336,7 @@ export async function getInstallOrigin(): Promise<InstallOrigin> {
 /**
  * Resolve which Android user or profile the app is running in: the main
  * user (`'primary'`), a work profile, an Island/Insular/Shelter isolation
- * profile, another profile (app clone, Private Space, OEM dual apps), or a
+ * profile, another profile (clone profile, Private Space), or a
  * secondary user. See {@linkcode UserProfile} for per-version limits. iOS
  * always resolves `'unknown'`.
  *

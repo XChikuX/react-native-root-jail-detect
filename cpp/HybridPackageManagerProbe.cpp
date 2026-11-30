@@ -36,6 +36,11 @@ std::optional<std::string> HybridPackageManagerProbe::getInstallerPackageName() 
   return std::nullopt;
 }
 
+std::string HybridPackageManagerProbe::getUserProfileState() {
+  // No Android user/profile concept off-device or on iOS; never a claim.
+  return "unknown";
+}
+
 size_t HybridPackageManagerProbe::getExternalMemorySize() noexcept {
   return sizeof(*this);
 }

@@ -12,6 +12,7 @@
 ///   - `runIOSMatcherTests()`         (IOSMatcherTests.cpp)
 ///   - `runScoringTests()`            (ScoringTests.cpp)
 ///   - `runPropertySerialTests()`     (PropertySerialTests.cpp)
+///   - `runUserProfileResolverTests()` (UserProfileResolverTests.cpp)
 ///
 
 #include "ProcParsers.hpp"
@@ -32,6 +33,7 @@ void runScoringTests();
 void runIOSMatcherTests();
 void runInstallOriginResolverTests();
 void runPropertySerialTests();
+void runUserProfileResolverTests();
 
 int main() {
   // ---- `/proc/self/maps`: hook artifacts ----------------------------------
@@ -557,6 +559,9 @@ int main() {
   // Cross-platform install-origin provenance mapping (see
   // cpp/InstallOriginResolver.{hpp,cpp}).
   runInstallOriginResolverTests();
+
+  // Informational user/profile context mapping (cpp/UserProfileResolver.hpp).
+  runUserProfileResolverTests();
 
   return 0;
 }

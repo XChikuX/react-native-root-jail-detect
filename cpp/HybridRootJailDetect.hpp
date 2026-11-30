@@ -39,6 +39,7 @@ namespace margelo::nitro::rootjaildetect {
     std::shared_ptr<Promise<CompromiseAssessment>> checkDetailed() override;
     std::shared_ptr<Promise<CompromiseAssessment>> assessRisk() override;
     std::shared_ptr<Promise<InstallOrigin>> getInstallOrigin() override;
+    std::shared_ptr<Promise<UserProfile>> getUserProfile() override;
     std::shared_ptr<HybridSecurityWatchdogSpec> getWatchdog() override;
 
   public:

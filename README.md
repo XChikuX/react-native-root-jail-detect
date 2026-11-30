@@ -356,6 +356,19 @@ async function fetchSessionToken() {
 - **`isDebuggerAttached(): Promise<boolean>`** — Returns `true` if a debugger is attached. Returns `false` on error.
 - **`getDetectionReasons(): Promise<string[]>`** — Returns human-readable reasons for fired signals. Returns `[]` on error.
 - **`getInstallOrigin(): Promise<InstallOrigin>`** — Best-effort install provenance. Returns `'google_play' | 'other' | 'unknown'` on Android (PackageManager installer record) and `'app_store' | 'testflight' | 'unknown'` on iOS (StoreKit 2 `AppTransaction` verification on iOS 16+, legacy App Store receipt on iOS 15). Returns `'unknown'` on error. **Informational only** — never affects the scored `CompromiseAssessment` and cannot independently set `compromised`. Use DeviceCheck / App Attest for cryptographic install verification.
+- **`getUserProfile(): Promise<UserProfile>`** — Which Android user or profile the app runs in. Uses public `UserManager` / `DevicePolicyManager` APIs only:
+
+  | Value | Meaning | Needs |
+  |---|---|---|
+  | `'primary'` | Main (system) user. On headless-system-user devices (mostly Automotive), any full non-profile user | any |
+  | `'work_profile'` | Managed (work) profile, e.g. enterprise MDM | Android 11+ |
+  | `'isolation_profile'` | Managed profile owned by Island (`com.oasisfeng.island`), Insular (`com.oasisfeng.island.fdroid`) or Shelter (`net.typeblog.shelter`) | any |
+  | `'other_profile'` | Non-managed profile: Android 14+ app clone, Android 15+ Private Space, OEM "dual apps" / "parallel apps" profiles | Android 13+ |
+  | `'secondary_user'` | A full user that is not the main user (multi-user, guest, OEM "second space") | Android 13+ |
+  | `'non_primary'` | Not the main user, but the OS is too old to say which kind | Android 7–12 |
+  | `'unknown'` | Could not inspect; always on iOS (no per-app user profiles) | — |
+
+  Returns `'unknown'` on error. **Informational only** — never affects the scored `CompromiseAssessment`. Work profiles and OEM dual-app spaces are legitimate, so treat this as policy context (for example, "only allow sign-up from the primary user"), not as a compromise signal. App-virtualization containers that run an app inside another app's process (Parallel Space-style cloners) are a different mechanism and are not reported here. Package visibility is not needed: the profile-owner check uses `DevicePolicyManager.isProfileOwnerApp()`, which compares package names without querying installed apps.
 - **`setDetectionCallback(cb): void`** — Register a callback invoked after each `checkDetailed()`/`assessRisk()` pass with the `CompromiseAssessment` and `{ platform, timestampMs }` metadata. Pass `undefined` to deregister. Callback exceptions are logged, never thrown.
 - **`startSecurityWatchdog(options): void`** — Periodically runs checks in background. `protectionMode` is `'LOG_ONLY' | 'THROW_EXCEPTION' | 'TERMINATE'`. Note: `THROW_EXCEPTION` is demoted to a logged warning on the background thread (it cannot throw into the JS runtime); `TERMINATE` ends the process. To react in app code, poll `checkDetailed()` / `isDeviceCompromised()` from JS.
 - **`stopSecurityWatchdog(): void`** — Stops the security watchdog thread.

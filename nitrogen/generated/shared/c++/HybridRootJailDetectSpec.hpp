@@ -19,6 +19,8 @@ namespace margelo::nitro::rootjaildetect { struct RootJailDetectOptions; }
 namespace margelo::nitro::rootjaildetect { struct CompromiseAssessment; }
 // Forward declaration of `InstallOrigin` to properly resolve imports.
 namespace margelo::nitro::rootjaildetect { enum class InstallOrigin; }
+// Forward declaration of `UserProfile` to properly resolve imports.
+namespace margelo::nitro::rootjaildetect { enum class UserProfile; }
 // Forward declaration of `HybridSecurityWatchdogSpec` to properly resolve imports.
 namespace margelo::nitro::rootjaildetect { class HybridSecurityWatchdogSpec; }
 
@@ -26,6 +28,7 @@ namespace margelo::nitro::rootjaildetect { class HybridSecurityWatchdogSpec; }
 #include "CompromiseAssessment.hpp"
 #include <NitroModules/Promise.hpp>
 #include "InstallOrigin.hpp"
+#include "UserProfile.hpp"
 #include <memory>
 #include "HybridSecurityWatchdogSpec.hpp"
 
@@ -64,6 +67,7 @@ namespace margelo::nitro::rootjaildetect {
       virtual std::shared_ptr<Promise<CompromiseAssessment>> checkDetailed() = 0;
       virtual std::shared_ptr<Promise<CompromiseAssessment>> assessRisk() = 0;
       virtual std::shared_ptr<Promise<InstallOrigin>> getInstallOrigin() = 0;
+      virtual std::shared_ptr<Promise<UserProfile>> getUserProfile() = 0;
       virtual std::shared_ptr<HybridSecurityWatchdogSpec> getWatchdog() = 0;
 
     protected:

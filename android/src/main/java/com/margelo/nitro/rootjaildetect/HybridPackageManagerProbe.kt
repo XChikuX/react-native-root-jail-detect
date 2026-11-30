@@ -1,8 +1,11 @@
 package com.margelo.nitro.rootjaildetect
 
+import android.app.admin.DevicePolicyManager
+import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.UserManager
 import androidx.annotation.Keep
 import com.facebook.proguard.annotations.DoNotStrip
 import com.margelo.nitro.NitroModules
@@ -32,6 +35,54 @@ class HybridPackageManagerProbe : HybridPackageManagerProbeSpec() {
   override fun getInstalledCustomRomPackages(): Array<String> {
     return querySystemPackages(customRomSystemPackages)
   }
+
+  override fun getUserProfileState(): String {
+    val context = NitroModules.applicationContext ?: return "unknown"
+    return try {
+      val userManager = context.getSystemService(Context.USER_SERVICE) as? UserManager
+        ?: return "unknown"
+      // API levels below were checked against prebuilts/sdk/<N>/public/api:
+      // isSystemUser (<=23), isManagedProfile (30), isHeadlessSystemUserMode
+      // (31), isProfile (33); DevicePolicyManager.isProfileOwnerApp (<=23).
+      if (userManager.isSystemUser) {
+        return "system"
+      }
+      val devicePolicyManager =
+        context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
+      if (devicePolicyManager != null &&
+        isolationProfileOwners.any { devicePolicyManager.isProfileOwnerApp(it) }
+      ) {
+        return "isolation_profile"
+      }
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && userManager.isManagedProfile) {
+        return "managed_profile"
+      }
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        return when {
+          userManager.isProfile -> "profile"
+          UserManager.isHeadlessSystemUserMode() -> "hsum_full_user"
+          else -> "full_user"
+        }
+      }
+      "non_system"
+    } catch (e: SecurityException) {
+      "unknown"
+    } catch (e: RuntimeException) {
+      // Binder failures surface as unchecked exceptions; never a claim.
+      "unknown"
+    }
+  }
+
+  // Profile-owner package ids of privacy-isolation apps, read from upstream
+  // build files: Island (oasisfeng/island `applicationId`; its "engine"
+  // flavor keeps the base id to retain profile ownership), Insular
+  // (secure-system/Insular `.fdroid` suffix for its F-Droid/Play flavors),
+  // Shelter (PeterCxy/Shelter `applicationId`).
+  private val isolationProfileOwners = listOf(
+      "com.oasisfeng.island",
+      "com.oasisfeng.island.fdroid",
+      "net.typeblog.shelter",
+    )
 
   override fun getInstallerPackageName(): String? {
     val context = NitroModules.applicationContext

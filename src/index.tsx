@@ -26,6 +26,7 @@ export type {
   Severity,
   SignalCategory,
   UrlSchemeOptions,
+  UserProfile,
 } from './specs';
 
 export {
@@ -34,6 +35,7 @@ export {
   configure,
   getDetectionReasons,
   getInstallOrigin,
+  getUserProfile,
   isDebuggerAttached,
   isDeviceCompromised,
   isEmulator,
@@ -52,6 +54,7 @@ import {
   configure as _configure,
   getDetectionReasons as _getDetectionReasons,
   getInstallOrigin as _getInstallOrigin,
+  getUserProfile as _getUserProfile,
   isDebuggerAttached as _isDebuggerAttached,
   isDeviceCompromised as _isDeviceCompromised,
   isEmulator as _isEmulator,
@@ -66,6 +69,7 @@ export default {
   configure: _configure,
   getDetectionReasons: _getDetectionReasons,
   getInstallOrigin: _getInstallOrigin,
+  getUserProfile: _getUserProfile,
   isDebuggerAttached: _isDebuggerAttached,
   isDeviceCompromised: _isDeviceCompromised,
   isEmulator: _isEmulator,

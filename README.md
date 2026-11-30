@@ -356,6 +356,32 @@ async function fetchSessionToken() {
 - **`isDebuggerAttached(): Promise<boolean>`** — Returns `true` if a debugger is attached. Returns `false` on error.
 - **`getDetectionReasons(): Promise<string[]>`** — Returns human-readable reasons for fired signals. Returns `[]` on error.
 - **`getInstallOrigin(): Promise<InstallOrigin>`** — Best-effort install provenance. Returns `'google_play' | 'other' | 'unknown'` on Android (PackageManager installer record) and `'app_store' | 'testflight' | 'unknown'` on iOS (StoreKit 2 `AppTransaction` verification on iOS 16+, legacy App Store receipt on iOS 15). Returns `'unknown'` on error. **Informational only** — never affects the scored `CompromiseAssessment` and cannot independently set `compromised`. Use DeviceCheck / App Attest for cryptographic install verification.
+- **`getUserProfile(): Promise<UserProfile>`** — Which Android user or profile the app runs in. Uses public `UserManager` / `DevicePolicyManager` APIs only:
+
+  | Value | Meaning | Needs |
+  |---|---|---|
+  | `'primary'` | Main (system) user. On headless-system-user devices (mostly Automotive), any full non-profile user | any |
+  | `'work_profile'` | Managed (work) profile, e.g. enterprise MDM | Android 11+ |
+  | `'isolation_profile'` | Managed profile owned by Island (`com.oasisfeng.island`), Insular (`com.oasisfeng.island.fdroid`) or Shelter (`net.typeblog.shelter`) | any |
+  | `'other_profile'` | Any unmanaged profile (`UserManager.isProfile()`), e.g. a user of type `android.os.usertype.profile.CLONE` or Private Space | Android 13+ |
+  | `'secondary_user'` | A full user that is not the main user (`isProfile()` is false), e.g. type `android.os.usertype.full.SECONDARY` or a guest | Android 13+ |
+  | `'non_primary'` | Not the main user, but `isProfile()` does not exist yet, so a profile and a full user cannot be told apart | Android 7–12 |
+  | `'unknown'` | Could not inspect; always on iOS (no per-app user profiles) | — |
+
+  Returns `'unknown'` on error. **Informational only** — never affects the scored `CompromiseAssessment`. Work profiles and OEM app-cloning features are legitimate, so treat this as policy context (for example, "only allow sign-up from the primary user"), not as a compromise signal. App-virtualization containers that run an app inside another app's process (Parallel Space-style cloners) are a different mechanism and are not reported here. Package visibility is not needed: the profile-owner check uses `DevicePolicyManager.isProfileOwnerApp()`, which compares package names without querying installed apps.
+
+  **OEM app cloning (OnePlus Parallel Apps, Xiaomi Dual Apps, and similar).** AOSP defines `android.os.usertype.profile.CLONE` (already listed in the Android 12 CDD), but OEMs ship their own app-cloning customizations, so neither the Android version nor the clone's user id (often `999`) identifies which user type a given build uses. The classifier never uses the user id; it only uses what the public APIs report. A cloned copy is never reported as `'primary'`, and there are two possible outcomes:
+
+  | Clone user's type in `adb shell dumpsys user` | Android 13+ | Android 7–12 |
+  |---|---|---|
+  | `android.os.usertype.profile.CLONE` (an unmanaged profile) | `'other_profile'` | `'non_primary'` |
+  | `android.os.usertype.full.SECONDARY` (a full user) | `'secondary_user'` | `'non_primary'` |
+
+  These rows describe how the classifier handles each type (pinned in `cpp/tests/UserProfileResolverTests.cpp`); they are not observations of any particular device. Verified device results go below, recorded as observed. If the `type=` line and the card disagree, record both rather than inferring one from the other.
+
+  | Model | Exact OxygenOS / ColorOS / other build | Clone user's `type=` line | "User Profile" card in the parallel copy | Notes |
+  |---|---|---|---|---|
+  | _No device results recorded yet._ | | | | |
 - **`setDetectionCallback(cb): void`** — Register a callback invoked after each `checkDetailed()`/`assessRisk()` pass with the `CompromiseAssessment` and `{ platform, timestampMs }` metadata. Pass `undefined` to deregister. Callback exceptions are logged, never thrown.
 - **`startSecurityWatchdog(options): void`** — Periodically runs checks in background. `protectionMode` is `'LOG_ONLY' | 'THROW_EXCEPTION' | 'TERMINATE'`. Note: `THROW_EXCEPTION` is demoted to a logged warning on the background thread (it cannot throw into the JS runtime); `TERMINATE` ends the process. To react in app code, poll `checkDetailed()` / `isDeviceCompromised()` from JS.
 - **`stopSecurityWatchdog(): void`** — Stops the security watchdog thread.

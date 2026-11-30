@@ -29,6 +29,7 @@ declare const __dirname: string;
 type CheckDetailedFn = () => Promise<unknown>;
 type ConfigureFn = (options: unknown) => void;
 type GetInstallOriginFn = () => Promise<string>;
+type GetUserProfileFn = () => Promise<string>;
 type WatchdogStartFn = (options: unknown) => Promise<void>;
 type WatchdogStopFn = () => Promise<void>;
 
@@ -37,6 +38,8 @@ const mockCheckDetailed =
 const mockConfigure = jest.fn() as unknown as jest.MockedFunction<ConfigureFn>;
 const mockGetInstallOrigin =
   jest.fn() as unknown as jest.MockedFunction<GetInstallOriginFn>;
+const mockGetUserProfile =
+  jest.fn() as unknown as jest.MockedFunction<GetUserProfileFn>;
 const mockWatchdogStart =
   jest.fn() as unknown as jest.MockedFunction<WatchdogStartFn>;
 const mockWatchdogStop =
@@ -51,6 +54,7 @@ const mockRoot = {
   checkDetailed: mockCheckDetailed,
   configure: mockConfigure,
   getInstallOrigin: mockGetInstallOrigin,
+  getUserProfile: mockGetUserProfile,
   getWatchdog: jest.fn(() => mockWatchdog),
 };
 
@@ -73,6 +77,7 @@ const {
   isDebuggerAttached,
   getDetectionReasons,
   getInstallOrigin,
+  getUserProfile,
   checkDetailed,
   assessRisk,
   configure,
@@ -857,6 +862,49 @@ describe('@psync/anti-jailbreak wrappers', () => {
       await expect(getInstallOrigin()).resolves.toBe('unknown');
       expect(consoleError).toHaveBeenCalled();
       consoleError.mockRestore();
+    });
+  });
+
+  // `getUserProfile()` is informational context (main user vs work profile,
+  // isolation profile, clone/Private Space/OEM dual-app profile, secondary
+  // user). Same contract as getInstallOrigin(): forward the native union, and
+  // log + return 'unknown' on rejection without throwing.
+  describe('getUserProfile()', () => {
+    it.each([
+      'primary',
+      'work_profile',
+      'isolation_profile',
+      'other_profile',
+      'secondary_user',
+      'non_primary',
+      'unknown',
+    ])('returns the native union on success (%s)', async (value) => {
+      mockGetUserProfile.mockResolvedValueOnce(value);
+      await expect(getUserProfile()).resolves.toBe(value);
+    });
+
+    it('calls the native getter exactly once per invocation', async () => {
+      mockGetUserProfile.mockClear();
+      mockGetUserProfile.mockResolvedValueOnce('primary');
+      await getUserProfile();
+      expect(mockGetUserProfile).toHaveBeenCalledTimes(1);
+    });
+
+    it('returns unknown on native rejection (does not throw)', async () => {
+      mockGetUserProfile.mockRejectedValueOnce(new Error('probe failed'));
+      const consoleError = jest
+        .spyOn(console, 'error')
+        .mockImplementation(() => {});
+      await expect(getUserProfile()).resolves.toBe('unknown');
+      expect(consoleError).toHaveBeenCalled();
+      consoleError.mockRestore();
+    });
+
+    it('does not run the scored checkDetailed() path', async () => {
+      mockCheckDetailed.mockClear();
+      mockGetUserProfile.mockResolvedValueOnce('work_profile');
+      await getUserProfile();
+      expect(mockCheckDetailed).not.toHaveBeenCalled();
     });
   });
 });

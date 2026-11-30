@@ -59,6 +59,7 @@ namespace margelo::nitro::rootjaildetect {
     std::vector<std::string> getInstalledRiskyPackages() override;
     std::vector<std::string> getInstalledCustomRomPackages() override;
     std::optional<std::string> getInstallerPackageName() override;
+    std::string getUserProfileState() override;
 
   private:
     jni::global_ref<JHybridPackageManagerProbeSpec::JavaPart> _javaPart;

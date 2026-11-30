@@ -17,10 +17,12 @@ import {
   configure,
   getDetectionReasons,
   getInstallOrigin,
+  getUserProfile,
   startSecurityWatchdog,
   stopSecurityWatchdog,
   type CompromiseAssessment,
   type InstallOrigin,
+  type UserProfile,
 } from '@psync/anti-jailbreak';
 
 function App() {
@@ -31,6 +33,7 @@ function App() {
   const [installOrigin, setInstallOrigin] = useState<InstallOrigin | null>(
     null
   );
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [detectionReasons, setDetectionReasons] = useState<string[]>([]);
   const [detailed, setDetailed] = useState<CompromiseAssessment | null>(null);
   const [watchdogRunning, setWatchdogRunning] = useState(false);
@@ -62,6 +65,9 @@ function App() {
       // Provenance resolution is informational and never feeds the scored
       // signal catalog. Errors collapse to `'unknown'` per the wrapper contract.
       setInstallOrigin(await getInstallOrigin());
+      // Main user vs work/isolation/clone profile or secondary user.
+      // Informational; errors collapse to `'unknown'`.
+      setUserProfile(await getUserProfile());
 
       if (result.compromised) {
         Alert.alert(
@@ -258,6 +264,32 @@ function App() {
                 legacy receipt on iOS 15 (app_store, testflight, or unknown
                 for dev/simulator/sideloaded). Informational only — does not
                 affect the compromised flag.
+              </Text>
+            </View>
+
+            <View style={styles.resultCard}>
+              <View style={styles.resultHeader}>
+                <Text style={styles.resultLabel}>User Profile</Text>
+                <View
+                  style={[
+                    styles.statusBadge,
+                    {
+                      backgroundColor:
+                        userProfile === 'primary' ? '#00C853' : '#2962FF',
+                    },
+                  ]}
+                >
+                  <Text style={styles.statusText}>
+                    {userProfile ?? 'unknown'}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.resultDescription}>
+                Android: main user (primary), work profile, Island/Insular/
+                Shelter isolation profile, another profile (clone, Private
+                Space), or secondary user. OEM app clones report one of the last
+                two depending on the build. iOS always reports unknown.
+                Informational only — does not affect the compromised flag.
               </Text>
             </View>
 

@@ -6,9 +6,14 @@
 #include "HybridAppStoreReceiptProbe.hpp"
 #include "HybridPackageManagerProbe.hpp"
 #include "HybridSecurityWatchdog.hpp"
+#include "UserProfileResolver.hpp"
 
 #include <NitroModules/HybridObjectRegistry.hpp>
 #include <NitroModules/Promise.hpp>
+
+#if defined(__ANDROID__)
+#include <fbjni/fbjni.h>
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -156,6 +161,42 @@ namespace margelo::nitro::rootjaildetect {
       }
       return resolveAndroidInstallOrigin(installer);
     });
+#endif
+  }
+
+  std::shared_ptr<Promise<UserProfile>> HybridRootJailDetect::getUserProfile() {
+    // Informational context, never part of the scored catalog. iOS has no
+    // per-app Android-style user profiles, so it always resolves UNKNOWN.
+#if defined(__ANDROID__)
+    return Promise<UserProfile>::async([]() -> UserProfile {
+      std::string state = "unknown";
+      // Nitro worker-pool threads are natively created: the registry lookup
+      // and the Kotlin edge call must resolve app classes through the app
+      // classloader, otherwise the lookup misses and degrades to the stub.
+      facebook::jni::ThreadScope::WithClassLoader([&] {
+        std::shared_ptr<HybridPackageManagerProbeSpec> probe;
+        try {
+          std::shared_ptr<margelo::nitro::HybridObject> object =
+            margelo::nitro::HybridObjectRegistry::createHybridObject("PackageManagerProbe");
+          probe = std::dynamic_pointer_cast<HybridPackageManagerProbeSpec>(object);
+        } catch (...) {
+          probe = nullptr;
+        }
+        if (!probe) {
+          probe = std::make_shared<HybridPackageManagerProbe>();
+        }
+        try {
+          state = probe->getUserProfileState();
+        } catch (...) {
+          state = "unknown";
+        }
+      });
+      return resolveUserProfile(state);
+    });
+#else
+    std::shared_ptr<Promise<UserProfile>> result = Promise<UserProfile>::create();
+    result->resolve(UserProfile::UNKNOWN);
+    return result;
 #endif
   }
 

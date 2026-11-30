@@ -48,6 +48,10 @@ abstract class HybridPackageManagerProbeSpec: HybridObject() {
   @DoNotStrip
   @Keep
   abstract fun getInstallerPackageName(): String?
+  
+  @DoNotStrip
+  @Keep
+  abstract fun getUserProfileState(): String
 
   // Default implementation of `HybridObject.toString()`
   override fun toString(): String {

@@ -33,4 +33,13 @@ export interface PackageManagerProbe extends HybridObject<{ ios: 'c++'; android:
    * proof of sideloading.
    */
   getInstallerPackageName(): string | undefined;
+
+  /**
+   * Raw user/profile facts for the calling user, as `key=value` pairs joined
+   * by `;` (for example `sdk=34;system=0;isolation=0;managed=0;hsum=0;profile=1`),
+   * or `unknown`. Keys whose API is missing on the running OS version are
+   * omitted. Classified into the public `UserProfile` union by the pure C++
+   * `classifyUserProfile()`.
+   */
+  getUserProfileState(): string;
 }

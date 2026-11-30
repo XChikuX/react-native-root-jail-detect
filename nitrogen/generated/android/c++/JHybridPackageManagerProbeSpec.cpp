@@ -107,5 +107,10 @@ namespace margelo::nitro::rootjaildetect {
     auto __result = method(_javaPart);
     return __result != nullptr ? std::make_optional(__result->toStdString()) : std::nullopt;
   }
+  std::string JHybridPackageManagerProbeSpec::getUserProfileState() {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<jni::JString>()>("getUserProfileState");
+    auto __result = method(_javaPart);
+    return __result->toStdString();
+  }
 
 } // namespace margelo::nitro::rootjaildetect

@@ -20,4 +20,5 @@ export type {
   Severity,
   SignalCategory,
   UrlSchemeOptions,
+  UserProfile,
 } from './specs';

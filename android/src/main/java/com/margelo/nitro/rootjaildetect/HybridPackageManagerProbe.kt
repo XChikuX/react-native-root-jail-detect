@@ -1,8 +1,11 @@
 package com.margelo.nitro.rootjaildetect
 
+import android.app.admin.DevicePolicyManager
+import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.UserManager
 import androidx.annotation.Keep
 import com.facebook.proguard.annotations.DoNotStrip
 import com.margelo.nitro.NitroModules
@@ -32,6 +35,62 @@ class HybridPackageManagerProbe : HybridPackageManagerProbeSpec() {
   override fun getInstalledCustomRomPackages(): Array<String> {
     return querySystemPackages(customRomSystemPackages)
   }
+
+  override fun getUserProfileState(): String {
+    // Report raw platform facts only; the pure C++ `classifyUserProfile()`
+    // (cpp/UserProfileResolver.hpp) decides the public value so every
+    // combination is host-testable. A fact is omitted when its API does not
+    // exist on this OS version — the classifier treats that as "not known",
+    // never as false. The Android user id (e.g. 999) is deliberately not a
+    // fact: it does not identify the user type.
+    val context = NitroModules.applicationContext ?: return "unknown"
+    return try {
+      val userManager = context.getSystemService(Context.USER_SERVICE) as? UserManager
+        ?: return "unknown"
+      val sdk = Build.VERSION.SDK_INT
+      // API levels below were checked against prebuilts/sdk/<N>/public/api:
+      // isSystemUser (<=23), isManagedProfile (30), isHeadlessSystemUserMode
+      // (31), isProfile (33); DevicePolicyManager.isProfileOwnerApp (<=23).
+      val isSystemUser = userManager.isSystemUser
+      val facts = StringBuilder("sdk=").append(sdk).append(";system=").append(flag(isSystemUser))
+      if (!isSystemUser) {
+        val devicePolicyManager =
+          context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
+        if (devicePolicyManager != null) {
+          val isolation = isolationProfileOwners.any { devicePolicyManager.isProfileOwnerApp(it) }
+          facts.append(";isolation=").append(flag(isolation))
+        }
+        if (sdk >= Build.VERSION_CODES.R) {
+          facts.append(";managed=").append(flag(userManager.isManagedProfile))
+        }
+        if (sdk >= Build.VERSION_CODES.S) {
+          facts.append(";hsum=").append(flag(UserManager.isHeadlessSystemUserMode()))
+        }
+        if (sdk >= Build.VERSION_CODES.TIRAMISU) {
+          facts.append(";profile=").append(flag(userManager.isProfile))
+        }
+      }
+      facts.toString()
+    } catch (e: SecurityException) {
+      "unknown"
+    } catch (e: RuntimeException) {
+      // Binder failures surface as unchecked exceptions; never a claim.
+      "unknown"
+    }
+  }
+
+  private fun flag(value: Boolean): String = if (value) "1" else "0"
+
+  // Profile-owner package ids of privacy-isolation apps, read from upstream
+  // build files: Island (oasisfeng/island `applicationId`; its "engine"
+  // flavor keeps the base id to retain profile ownership), Insular
+  // (secure-system/Insular `.fdroid` suffix for its F-Droid/Play flavors),
+  // Shelter (PeterCxy/Shelter `applicationId`).
+  private val isolationProfileOwners = listOf(
+      "com.oasisfeng.island",
+      "com.oasisfeng.island.fdroid",
+      "net.typeblog.shelter",
+    )
 
   override fun getInstallerPackageName(): String? {
     val context = NitroModules.applicationContext

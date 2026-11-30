@@ -55,6 +55,7 @@ namespace margelo::nitro::rootjaildetect {
       virtual std::vector<std::string> getInstalledRiskyPackages() = 0;
       virtual std::vector<std::string> getInstalledCustomRomPackages() = 0;
       virtual std::optional<std::string> getInstallerPackageName() = 0;
+      virtual std::string getUserProfileState() = 0;
 
     protected:
       // Hybrid Setup

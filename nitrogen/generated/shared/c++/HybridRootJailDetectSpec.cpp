@@ -18,6 +18,7 @@ namespace margelo::nitro::rootjaildetect {
       prototype.registerHybridMethod("checkDetailed", &HybridRootJailDetectSpec::checkDetailed);
       prototype.registerHybridMethod("assessRisk", &HybridRootJailDetectSpec::assessRisk);
       prototype.registerHybridMethod("getInstallOrigin", &HybridRootJailDetectSpec::getInstallOrigin);
+      prototype.registerHybridMethod("getUserProfile", &HybridRootJailDetectSpec::getUserProfile);
       prototype.registerHybridMethod("getWatchdog", &HybridRootJailDetectSpec::getWatchdog);
     });
   }

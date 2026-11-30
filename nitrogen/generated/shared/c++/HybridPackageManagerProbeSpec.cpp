@@ -19,6 +19,7 @@ namespace margelo::nitro::rootjaildetect {
       prototype.registerHybridMethod("getInstalledRiskyPackages", &HybridPackageManagerProbeSpec::getInstalledRiskyPackages);
       prototype.registerHybridMethod("getInstalledCustomRomPackages", &HybridPackageManagerProbeSpec::getInstalledCustomRomPackages);
       prototype.registerHybridMethod("getInstallerPackageName", &HybridPackageManagerProbeSpec::getInstallerPackageName);
+      prototype.registerHybridMethod("getUserProfileState", &HybridPackageManagerProbeSpec::getUserProfileState);
     });
   }
 

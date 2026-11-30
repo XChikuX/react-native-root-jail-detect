@@ -1,6 +1,7 @@
 import type { HybridObject } from 'react-native-nitro-modules';
 import type { CompromiseAssessment } from './CompromiseAssessment';
 import type { InstallOrigin } from './InstallOrigin';
+import type { UserProfile } from './UserProfile';
 import type { RootJailDetectOptions } from './RootJailDetectOptions';
 import type { SecurityWatchdog } from './SecurityWatchdog.nitro';
 
@@ -71,6 +72,21 @@ export interface RootJailDetect
    * iOS. Pair with Play Integrity / App Attest for authenticity decisions.
    */
   getInstallOrigin(): Promise<InstallOrigin>;
+
+  /**
+   * Resolve which Android user or profile the app is running in (main user,
+   * work profile, Island/Shelter isolation profile, another profile such as
+   * a clone profile or Private Space, or a secondary user). See {@linkcode UserProfile} for the
+   * values and per-OS-version limits.
+   *
+   * Returns a Promise because on Android this queries `UserManager` /
+   * `DevicePolicyManager` through binder off the JS caller thread. Any probe
+   * failure resolves to `'unknown'`; iOS always resolves `'unknown'`.
+   *
+   * Informational only: it never contributes to the scored
+   * {@linkcode CompromiseAssessment}. Decide policy in app code.
+   */
+  getUserProfile(): Promise<UserProfile>;
   /**
    * Create or return the singleton {@linkcode SecurityWatchdog} owned by this
    * root object. The watchdog consumes {@linkcode RootJailDetect.checkDetailed}

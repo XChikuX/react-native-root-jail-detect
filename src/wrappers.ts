@@ -8,6 +8,7 @@ import type {
   RootJailDetect,
   RootJailDetectOptions,
   SecurityWatchdogOptions,
+  UserProfile,
 } from './specs';
 
 // Root HybridObject is created lazily so the first call (and only the first
@@ -328,6 +329,26 @@ export async function getInstallOrigin(): Promise<InstallOrigin> {
     return await getRoot().getInstallOrigin();
   } catch (error) {
     console.error('Error resolving install origin:', error);
+    return 'unknown';
+  }
+}
+
+/**
+ * Resolve which Android user or profile the app is running in: the main
+ * user (`'primary'`), a work profile, an Island/Insular/Shelter isolation
+ * profile, another profile (clone profile, Private Space), or a
+ * secondary user. See {@linkcode UserProfile} for per-version limits. iOS
+ * always resolves `'unknown'`.
+ *
+ * Informational only. It does not contribute to {@linkcode checkDetailed}
+ * and never affects the compromise threshold. Errors are logged and the safe
+ * `'unknown'` fallback is returned, matching {@linkcode getInstallOrigin}.
+ */
+export async function getUserProfile(): Promise<UserProfile> {
+  try {
+    return await getRoot().getUserProfile();
+  } catch (error) {
+    console.error('Error resolving user profile:', error);
     return 'unknown';
   }
 }

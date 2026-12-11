@@ -12,14 +12,18 @@
 
 #include <chrono>
 #include <cstring>
+#include <limits.h>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
+#include <dirent.h>
 #include <dlfcn.h>
 #include <mach-o/dyld.h>
+#include <sys/mount.h>
 #include <sys/stat.h>
 #include <sys/sysctl.h>
 #include <unistd.h>
@@ -87,6 +91,157 @@ namespace margelo::nitro::rootjaildetect {
       return std::chrono::steady_clock::now() >= deadline;
     }
 
+    // Hide Jailbreak removes `/var/jb` but leaves the preboot bootstrap in
+    // place. Directory-name and marker rules are source-verified from
+    // Dopamine's `DOEnvironmentManager.m`, Zebra's `Device.swift`, and
+    // ElleKit's postinst. Sandbox reachability of `/private/preboot` is not
+    // yet measured, so this is a bounded, best-effort hypothesis probe:
+    // permission failures are silent, never positive.
+    void scanPrebootResidue(std::chrono::steady_clock::time_point deadline,
+                            bool includeEvidence,
+                            IOSCheckResult& result) noexcept {
+      constexpr size_t kMaxManifestEntries = 32;
+      constexpr size_t kMaxChildrenPerManifest = 64;
+      using DirHandle = std::unique_ptr<DIR, decltype(&::closedir)>;
+
+      DirHandle preboot(::opendir("/private/preboot"), &::closedir);
+      if (!preboot) {
+        return;
+      }
+
+      bool residueEmitted = false;
+      bool dopamineEmitted = false;
+      bool palera1nEmitted = false;
+      bool packagesEmitted = false;
+      size_t manifests = 0;
+      while (manifests++ < kMaxManifestEntries) {
+        if (expired(deadline)) {
+          result.partial = true;
+          return;
+        }
+        dirent* manifestEntry = ::readdir(preboot.get());
+        if (manifestEntry == nullptr) {
+          break;
+        }
+        const std::string_view manifestName(manifestEntry->d_name);
+        if (manifestName.empty() || manifestName == "." || manifestName == "..") {
+          continue;
+        }
+        const std::string manifestPath =
+          std::string("/private/preboot/") + std::string(manifestName);
+        DirHandle manifest(::opendir(manifestPath.c_str()), &::closedir);
+        if (!manifest) {
+          continue;
+        }
+
+        size_t children = 0;
+        while (children++ < kMaxChildrenPerManifest) {
+          if (expired(deadline)) {
+            result.partial = true;
+            return;
+          }
+          dirent* childEntry = ::readdir(manifest.get());
+          if (childEntry == nullptr) {
+            break;
+          }
+          const std::string_view childName(childEntry->d_name);
+          if (childName.empty() || childName == "." || childName == "..") {
+            continue;
+          }
+          const std::string childPath = manifestPath + "/" + std::string(childName);
+          struct stat childStatus {};
+          if (::lstat(childPath.c_str(), &childStatus) != 0 ||
+              !S_ISDIR(childStatus.st_mode)) {
+            continue;
+          }
+
+          const bool modernDopamine = isModernDopaminePrebootResidueName(childName);
+          const bool matchesResidueName = isPrebootResidueName(childName);
+          const std::string procursusPath = childPath + "/procursus";
+          struct stat procursusStatus {};
+          const bool hasProcursus =
+            ::stat(procursusPath.c_str(), &procursusStatus) == 0 &&
+            S_ISDIR(procursusStatus.st_mode);
+          bool hasDopamineMarker = false;
+          bool hasPalera1nMarker = false;
+          bool hasOtherMarker = false;
+          bool hasKnownMarker = false;
+
+          if (hasProcursus) {
+            for (std::string_view marker : IOS_ROOTLESS_MARKERS) {
+              const std::string markerPath = procursusPath + "/" + std::string(marker);
+              struct stat markerStatus {};
+              if (::stat(markerPath.c_str(), &markerStatus) != 0) {
+                continue;
+              }
+              hasKnownMarker = true;
+              if (marker == ".installed_dopamine") {
+                hasDopamineMarker = true;
+              } else if (isPalera1nMarkerName(marker)) {
+                hasPalera1nMarker = true;
+              } else if (marker == ".installed_nekojb" ||
+                         marker == ".xia0o0o0o_jb_installed") {
+                hasOtherMarker = true;
+              }
+            }
+
+            if (!packagesEmitted) {
+              constexpr const char* kPackageSuffixes[] = {
+                "/Applications/Sileo.app",
+                "/Applications/Zebra.app",
+                "/usr/bin/dpkg",
+              };
+              for (const char* suffix : kPackageSuffixes) {
+                const std::string packagePath = procursusPath + suffix;
+                struct stat packageStatus {};
+                if (::stat(packagePath.c_str(), &packageStatus) == 0) {
+                  result.signals.push_back(buildSignal(
+                    SignalId::IOS_JAILBREAK_BOOTSTRAP_PACKAGES,
+                    "preboot-bootstrap-packages",
+                    includeEvidence
+                  ));
+                  packagesEmitted = true;
+                  break;
+                }
+              }
+            }
+          }
+
+          if (!matchesResidueName && !hasKnownMarker) {
+            continue;
+          }
+          if (!residueEmitted) {
+            result.signals.push_back(buildSignal(
+              SignalId::IOS_JAILBREAK_PREBOOT_RESIDUE,
+              "preboot-jailbreak-residue",
+              includeEvidence
+            ));
+            residueEmitted = true;
+          }
+
+          const IOSPrebootProfile profile = modernDopamine
+            ? IOSPrebootProfile::DOPAMINE
+            : classifyIOSPrebootProfile(
+                hasDopamineMarker, hasPalera1nMarker, hasOtherMarker);
+          if (profile == IOSPrebootProfile::DOPAMINE && !dopamineEmitted) {
+            result.signals.push_back(buildSignal(
+              SignalId::IOS_JAILBREAK_DOPAMINE,
+              modernDopamine ? "preboot-dopamine-directory" : "preboot-dopamine-marker",
+              includeEvidence
+            ));
+            dopamineEmitted = true;
+          } else if (profile == IOSPrebootProfile::PALERA1N && !palera1nEmitted) {
+            result.signals.push_back(buildSignal(
+              SignalId::IOS_JAILBREAK_PALERA1N,
+              "preboot-palera1n-marker",
+              includeEvidence
+            ));
+            palera1nEmitted = true;
+          }
+        }
+      }
+    }
+
   } // namespace
 #endif
 
@@ -113,18 +268,24 @@ namespace margelo::nitro::rootjaildetect {
       return result;
     }
 
+    // Image 0 is the app's main executable. Its path anchors the app bundle so
+    // the app's own name is not matched against the token corpus (see the
+    // two-argument `matchLoadedImage`) and lets the TrollStore container probe
+    // find markers the running app is allowed to read.
+    const char* mainExecutable = _dyld_image_count() > 0 ? _dyld_get_image_name(0) : nullptr;
+    const std::string_view mainExecutablePath =
+      mainExecutable != nullptr ? std::string_view(mainExecutable) : std::string_view();
+
     // ---- Filesystem artifact probes -----------------------------------------
     // Table-driven (see IOSMatchers.hpp): every literal is evidence-backed;
     // classification is a pure table lookup per path, so a device exposing
     // BOTH rootless and classic artifacts (rootless bootstrap over rootful
     // remnants) reports both classes instead of the first one evaluated
-    // (v0.12.0 order-coupling bug). Removed in v0.13.0 as unverified:
-    // `/private/preboot/{jb,dopamine,palera1n}` (real layout is
-    // `/private/preboot/<UUID>/jb` via the `/var/jb` symlink),
-    // `/var/jb/.installed_{dopamine,palera1n}` (no source evidence), and the
-    // TrollStore bundle paths (TrollStore installs into normal containers;
-    // see README "Threat Model" — `ios.sideload.trollstore` is parked at
-    // hypothesis weight with no probe).
+    // (v0.12.0 order-coupling bug). Never probe the fabricated
+    // `/private/preboot/<name>` or `/private/jb` literals: the stable link is
+    // `/var/jb` (a symlink to `/private/var/jb`), and its preboot target is
+    // tool-specific. Profile and sideload markers are probed below as their
+    // own signals, not folded into these two artifact classes.
     bool rootlessArtifactFound = false;
     bool classicArtifactFound = false;
     bool rootlessSymlinkOnly = false;
@@ -175,6 +336,147 @@ namespace margelo::nitro::rootjaildetect {
       );
     }
 
+    // ---- Rootless bootstrap software, Dopamine profile and TrollStore -------
+    // Each probe is a cheap stat/readlink. Permission failures are unavailable
+    // data, never evidence of compromise. All new checks share one budget check.
+    if (expired(deadline)) {
+      result.partial = true;
+    } else {
+      // Installed jailbreak software under `/var/jb` is independent
+      // corroboration of the bootstrap link itself.
+      if (rootlessArtifactFound) {
+        for (std::string_view candidate : IOS_BOOTSTRAP_PACKAGE_PROBES) {
+          const std::string path(candidate);
+          struct stat status {};
+          if (::stat(path.c_str(), &status) == 0) {
+            result.signals.push_back(buildSignal(
+              SignalId::IOS_JAILBREAK_BOOTSTRAP_PACKAGES,
+              "rootless-bootstrap-packages",
+              includeEvidence
+            ));
+            break;
+          }
+        }
+      }
+
+      // Dopamine: prefer the symlink target (source-verified `dopamine-<UUID>`
+      // under /private/preboot); fall back to the bootstrap marker. Other
+      // jailbreaks sometimes create the marker too, which is why it is only
+      // the fallback.
+      char linkTarget[PATH_MAX] {};
+      const ssize_t linkLength = ::readlink("/var/jb", linkTarget, sizeof(linkTarget) - 1);
+      bool dopamineFound = false;
+      const char* dopamineEvidence = nullptr;
+      if (linkLength >= 0) {
+        linkTarget[linkLength] = '\0';
+        if (isDopamineBootstrapTarget(linkTarget)) {
+          dopamineFound = true;
+          dopamineEvidence = "dopamine-bootstrap-target";
+        }
+      }
+      if (!dopamineFound) {
+        struct stat markerStatus {};
+        if (::stat("/var/jb/.installed_dopamine", &markerStatus) == 0) {
+          dopamineFound = true;
+          dopamineEvidence = "dopamine-bootstrap-marker";
+        }
+      }
+      if (dopamineFound) {
+        result.signals.push_back(
+          buildSignal(SignalId::IOS_JAILBREAK_DOPAMINE, dopamineEvidence, includeEvidence)
+        );
+      }
+
+      // palera1n profile markers at the active root (Zebra Device.swift).
+      bool palera1nFound = false;
+      constexpr const char* kPalera1nMarkerPaths[] = {
+        "/var/jb/.installed_palera1n",
+        "/var/jb/.palecursus_strapped",
+        "/.installed_palera1n",
+        "/.palecursus_strapped",
+      };
+      for (const char* path : kPalera1nMarkerPaths) {
+        struct stat markerStatus {};
+        if (::stat(path, &markerStatus) == 0) {
+          palera1nFound = true;
+          break;
+        }
+      }
+      if (palera1nFound) {
+        result.signals.push_back(
+          buildSignal(SignalId::IOS_JAILBREAK_PALERA1N, "palera1n-bootstrap-marker", includeEvidence)
+        );
+      }
+
+      // Hidden/deactivated jailbreaks can leave the preboot bootstrap behind
+      // after `/var/jb` is unlinked. Best-effort, hypothesis-weight only.
+      scanPrebootResidue(deadline, includeEvidence, result);
+
+      // Rootful jailbreaks make `/` writable; stock and rootless iOS keep it ro.
+      struct statfs rootStatus {};
+      if (::statfs("/", &rootStatus) == 0 &&
+          isRootfsWritable(rootStatus.f_flags, static_cast<unsigned long>(MNT_RDONLY))) {
+        result.signals.push_back(buildSignal(
+          SignalId::IOS_JAILBREAK_ROOTFS_WRITABLE,
+          "rootfs-mounted-writable",
+          includeEvidence
+        ));
+      }
+
+      // TrollStore: the running app's own container is readable and carries a
+      // marker when TrollStore installed it. A chosen persistence helper is
+      // marked inside the bundle. Fixed helper app paths catch the remaining
+      // on-disk cases. `apple-magnifier://` is deliberately not probed.
+      bool trollStoreFound = false;
+      const char* trollStoreEvidence = nullptr;
+      const std::string_view containerDir = deriveIOSBundleContainerDir(mainExecutablePath);
+      if (!containerDir.empty()) {
+        const std::string_view markers[] = {
+          IOS_TROLLSTORE_MARKER,
+          IOS_TROLLSTORE_LITE_MARKER,
+        };
+        for (std::string_view marker : markers) {
+          const std::string markerPath =
+            std::string(containerDir) + "/" + std::string(marker);
+          struct stat status {};
+          if (::stat(markerPath.c_str(), &status) == 0) {
+            trollStoreFound = true;
+            trollStoreEvidence = "trollstore-install-marker";
+            break;
+          }
+        }
+        if (!trollStoreFound) {
+          const size_t executableSlash = mainExecutablePath.rfind('/');
+          if (executableSlash != std::string_view::npos) {
+            const std::string markerPath =
+              std::string(mainExecutablePath.substr(0, executableSlash + 1)) +
+              std::string(IOS_TROLLSTORE_PERSISTENCE_MARKER);
+            struct stat status {};
+            if (::stat(markerPath.c_str(), &status) == 0) {
+              trollStoreFound = true;
+              trollStoreEvidence = "trollstore-persistence-helper";
+            }
+          }
+        }
+      }
+      constexpr const char* kTrollStoreHelperPaths[] = {
+        "/Applications/TrollStorePersistenceHelper.app",
+      };
+      for (const char* path : kTrollStoreHelperPaths) {
+        struct stat status {};
+        if (::stat(path, &status) == 0) {
+          trollStoreFound = true;
+          trollStoreEvidence = "trollstore-helper-app";
+          break;
+        }
+      }
+      if (trollStoreFound) {
+        result.signals.push_back(
+          buildSignal(SignalId::IOS_SIDeload_TROLLSTORE, trollStoreEvidence, includeEvidence)
+        );
+      }
+    }
+
     if (expired(deadline)) {
       result.partial = true;
       result.signals.push_back(unavailableSignal(SignalId::IOS_CHECK_DYLD));
@@ -188,12 +490,8 @@ namespace margelo::nitro::rootjaildetect {
     // gadget patterns. At most ONE dyld signal is emitted per pass — the
     // scan answers "is a hooking/injection image loaded", not "how many";
     // duplicate emissions would double-count the same evidence.
-    // Image 0 is the app's main executable. Its path anchors the app bundle so
-    // the app's own name is not matched against the token corpus (see the
-    // two-argument `matchLoadedImage`).
-    const char* mainExecutable = _dyld_image_count() > 0 ? _dyld_get_image_name(0) : nullptr;
-    const std::string_view mainExecutablePath =
-      mainExecutable != nullptr ? std::string_view(mainExecutable) : std::string_view();
+    // `mainExecutablePath` was captured above; reuse it for bundle-relative
+    // matching so the app's own name never hits the token corpus.
     for (uint32_t index = 0; index < _dyld_image_count(); ++index) {
       const char* image = _dyld_get_image_name(index);
       if (image == nullptr) {

@@ -27,11 +27,11 @@ function withAntiJailbreak(config, props = {}) {
     : ['cydia', 'sileo', 'zbra', 'filza'];
 
   // `LSApplicationQueriesSchemes` cap: 50 entries for apps linked on iOS 15+,
-  // reduced to 25 for apps linked on iOS 27+ (where `canOpenURL` is also
-  // deprecated). The prebuild pipeline cannot know which SDK the host app
-  // will link against, so the default stays at the historical 50 and hosts
-  // targeting iOS 27+ should pass `schemeCap: 25`. The cap is shared with the
-  // host app's own queries.
+  // reduced to 25 for apps linked on iOS 27+. `canOpenURL` itself remains
+  // available (no deprecation in the current UIKit SDK). The prebuild pipeline
+  // cannot know which SDK the host app will link against, so the default stays
+  // at the historical 50 and hosts targeting iOS 27+ should pass
+  // `schemeCap: 25`. The cap is shared with the host app's own queries.
   const schemeCap =
     typeof props.schemeCap === 'number' && props.schemeCap > 0
       ? Math.floor(props.schemeCap)
@@ -123,15 +123,19 @@ function withAntiJailbreak(config, props = {}) {
     modified = withInfoPlist(modified, (mod) => {
       const infoPlist = mod.modResults;
       const existing = new Set(infoPlist.LSApplicationQueriesSchemes ?? []);
+      // Detection schemes go first: Info.plist caps are shared with the host
+      // app, and truncation keeps only the first `schemeCap` entries. Putting
+      // the host's schemes first used to silently drop every jailbreak-store
+      // check once the host was near the cap.
       const merged = [
-        ...existing,
         ...urlSchemes.filter((scheme) => !existing.has(scheme)),
+        ...existing,
       ];
       if (merged.length > schemeCap) {
         console.warn(
           `[@psync/anti-jailbreak] LSApplicationQueriesSchemes would exceed the ${schemeCap}-entry cap ` +
             '(50 for apps linked on iOS 15+, 25 for apps linked on iOS 27+ — pass `schemeCap` to override). ' +
-            `Only the first ${schemeCap} entries are effective; the remainder will silently return false from canOpenURL.`
+            `Only the first ${schemeCap} entries are effective; the library's jailbreak-store schemes are kept first, so trailing host schemes will silently return false from canOpenURL.`
         );
       }
       infoPlist.LSApplicationQueriesSchemes = merged.slice(0, schemeCap);

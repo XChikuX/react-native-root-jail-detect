@@ -19,7 +19,7 @@ const urlSchemes = Array.isArray(props.urlSchemes)
   : ['cydia', 'sileo', 'zbra', 'filza'];
 ```
 
-And `schemeCap: 50` by default, `25` for apps linked on iOS 27+ (host passes `schemeCap` to override). Plugin warns via `console.warn` if the merged list exceeds the cap (does NOT throw — prebuild is non-blocking).
+And `schemeCap: 50` by default, `25` for apps linked on iOS 27+ (host passes `schemeCap` to override). Plugin warns via `console.warn` if the merged list exceeds the cap (does NOT throw — prebuild is non-blocking). Since v0.17.1 the detection schemes are **prepended** to the host's list, so truncation drops the host's trailing schemes instead of silently disabling the jailbreak-store checks. `canOpenURL` is not deprecated in the current UIKit SDK; only the entry cap changes.
 
 ## `<queries>` package list
 

@@ -33,12 +33,18 @@ If you change a weight in `lookupSignal()`, the README table needs the same chan
 
 `DetectionSignal.unavailable = true` is checked in `Scoring.hpp` `aggregateSignals()` — never counts toward the score, never raises confidence. Reserved for checks that could not run because `timeoutMs` expired or a probe failed. **Strict semantics**: `unavailable` is "no data", never "no compromise" and never "compromised". Documented in `getDetectionReasons()` test cases that filter them out.
 
-## Parking signals (no active probe, kept for forward compat)
+## Active iOS corroboration signals
 
-- `ios.sideload.trollstore` — low 5, reliability 0.35 (parked; see CLAUDE.md iOS detection policy)
-- `ios.jailbreak.dopamine`, `ios.jailbreak.palera1n` — also parked
+- `ios.jailbreak.bootstrap_packages` — medium 20, reliability 0.70: `Sileo.app`, `Zebra.app`, or `dpkg` under `/var/jb`. Tweak loaders are already rootless artifact evidence and are deliberately excluded, so one file cannot double-count.
+- `ios.jailbreak.rootfs_writable` — low 10, reliability 0.55: `statfs("/")` reports a writable root filesystem (rootful hypothesis; fakefs/bindfs mount flags still need on-device measurement).
+- `ios.jailbreak.dopamine` — medium 20: `/var/jb` symlink target containing `dopamine-`, falling back to `/var/jb/.installed_dopamine`.
+- `ios.jailbreak.palera1n` — medium 20: `.installed_palera1n` or `.palecursus_strapped` at the active/preboot jailbreak root (Zebra `Device.swift`).
+- `ios.jailbreak.preboot_residue` — low 5, reliability 0.40: `dopamine-<6 chars>` / legacy `jb-<6 chars>` or a known rootless marker under `/private/preboot/<boot-manifest-hash>` (hypothesis; sandbox reachability unmeasured).
+- `ios.sideload.trollstore` — low 5, reliability 0.35: `_TrollStore` / `_TrollStoreLite` in the running app's container, `.TrollStorePersistenceHelper` in its bundle, or `/Applications/TrollStorePersistenceHelper.app`. TrollStore itself is not a jailbreak.
 
-Parked ids stay in `lookupSignal()` (so callers don't crash on lookups), keep their weight/severity locked at hypothesis values, and the v0.13.0 iOS plan tells reviewers to never claim coverage they don't have. Re-arming requires a verified observable AND a clean-corpus fixture pinning the FP floor.
+## Parked ids (no active probe, kept for forward compat)
+
+None currently. Re-arming a parked id requires a verified observable AND a clean-corpus fixture pinning the FP floor.
 
 ## Per-id reliability + Scoring rules
 

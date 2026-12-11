@@ -184,14 +184,20 @@ const signalReasons: Record<string, string> = {
   'ios.dyld.hook': 'A suspicious runtime hook image is loaded.',
   'ios.jailbreak.artifact': 'A known jailbreak artifact is accessible.',
   'ios.jailbreak.rootless': 'A rootless jailbreak bootstrap artifact is present.',
+  'ios.jailbreak.bootstrap_packages':
+    'Jailbreak software is installed under the rootless bootstrap (/var/jb).',
+  'ios.jailbreak.rootfs_writable':
+    'The root filesystem is mounted writable — a rootful jailbreak or modified system volume (hypothesis).',
   'ios.jailbreak.dopamine':
-    'A Dopamine-specific artifact is present (profile marker probe parked pending verified observables; Dopamine is also detected via the rootless bootstrap signal).',
+    'A Dopamine bootstrap marker or symlink target is present (other jailbreaks can also create the marker; the target is the stronger attribution).',
   'ios.jailbreak.palera1n':
-    'A palera1n-specific artifact is present (profile marker probe parked pending verified observables; palera1n is also detected via the rootless bootstrap signal).',
+    'A palera1n bootstrap marker is present (.installed_palera1n or .palecursus_strapped).',
+  'ios.jailbreak.preboot_residue':
+    'A jailbreak bootstrap directory or marker remains under /private/preboot (the active /var/jb link may be hidden).',
   'ios.network.frida': 'A Frida server is listening on the default loopback port.',
   'ios.network.ssh': 'An SSH server is listening on a loopback port.',
   'ios.sideload.trollstore':
-    'TrollStore sideloading indicator (hypothesis — TrollStore hides by design; this signal currently has no active probe and fires only via future verified observables).',
+    'A TrollStore install/persistence marker is present — the running app was sideloaded by TrollStore or a TrollStore helper is installed.',
   'ios.urlscheme.jailbreak_store': 'A jailbreak-store URL scheme responded to canOpenURL.',
   'ios.simulator': 'The app is running in the iOS simulator.',
 };

@@ -27,7 +27,7 @@ Captured here for future revisits — not part of the shipped code, and not for 
 When WS-F/WS-I-F on-device measurement tooling is available:
 
 - WS-F (Android): capture raw app-namespace `/proc/self/mountinfo` (adb shell sees a *different* namespace; needs in-process capture). Transplant real mountinfo dumps into `cpp/tests/MountCorpusTests.cpp` with device/OS/date provenance.
-- WS-I-F (iOS): add live scheme-probe check post-plist-fix, rootless `/var/jb` + dangling-symlink TPs, dyld provenance TPs, roothide expected-FN pinning, TrollStore zero-observable confirmation.
+- WS-I-F (iOS): add live scheme-probe check post-plist-fix, rootless `/var/jb` + dangling-symlink TPs, bootstrap-package and rootfs-writable TPs, Dopamine marker/target TPs, dyld provenance TPs, roothide expected-FN pinning, TrollStore marker/helper TPs.
 - Hypothesis signals are EXPECTED no-fires on a fully-cleaned modern Magisk namespace. Absence of signals is not evidence of a clean device. If evidence-backed signals don't reach `minScore`, **add signals** — never inflate weights.
 
 ## Weight-recovery gates
@@ -40,13 +40,9 @@ We may raise `denylist_unmount` (currently 5) and `overlayfs` (currently 10) onl
 
 Current clean fixtures in `cpp/tests/MountCorpusTests.cpp` cover stock-Pixel, stock-Samsung, and a Xiaomi-style corpus.
 
-## Parked signal ids (no active probe)
+## Re-armed iOS signal ids
 
-| Id | Weight | Notes |
-|---|---|---|
-| `ios.sideload.trollstore` | low 5, rel 0.35 | Re-arm only with verified observables (TrollStore hijacks `apple-magnifier://` since v1.3) |
-| `ios.jailbreak.dopamine` | parked | Profile marker probe; rootless jailbreaks detected via `/var/jb` |
-| `ios.jailbreak.palera1n` | parked | Same as above |
+No iOS signal id is currently parked. `ios.sideload.trollstore` (low 5, rel 0.35), `ios.jailbreak.dopamine` (medium 20), and `ios.jailbreak.palera1n` (medium 20) were re-armed in v0.17.1 with source-cited TrollStore container/helper markers, the Dopamine bootstrap marker/symlink target, and Zebra's palera1n markers. `ios.jailbreak.preboot_residue` (low 5, rel 0.40) is a new hypothesis probe for Hide Jailbreak leftovers. Keep `apple-magnifier://` unprobed (stock Magnifier would false-positive).
 
 Re-arming a parked id requires:
 

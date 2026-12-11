@@ -11,12 +11,17 @@
 /// dyld APIs, no platform headers. `IOSChecks.cpp` owns the impure side
 /// (stat/lstat/_dyld) and calls into these helpers.
 ///
-/// Verified-observable policy (see IOS_PLAN.md and README "Threat Model"):
+/// Verified-observable policy (see README "Threat Model"):
 ///   - Every literal in `IOS_ARTIFACT_PROBES` is backed by public evidence
-///     (jailbreak tool documentation or source). Literals that could not be
-///     verified (`.installed_dopamine`, `.installed_palera1n`, the TrollStore
-///     bundle paths, the bare `/private/preboot/<name>` forms) were removed
-///     rather than shipped as implied coverage.
+///     (jailbreak tool documentation or source). Unverifiable literals
+///     (`.installed_palera1n`, the bare `/private/preboot/<name>` forms, the
+///     fabricated TrollStore bundle paths) were removed rather than shipped
+///     as implied coverage. `.installed_dopamine` and the TrollStore container
+///     markers ARE source-verified and are probed by `IOSChecks.cpp` as
+///     separate profile/sideload signals.
+///   - `/private/jb` is NOT a rootless path: `/var` is a symlink to
+///     `/private/var`, so `/var/jb` is already the canonical link. The bogus
+///     literal was removed in the 0.17.1 cleanup.
 ///   - Roothide-class environments randomize their bootstrap path and are a
 ///     documented false-negative ceiling for path-based checks; the
 ///     `/.jbroot` image-location rule below catches *loaded* roothide
@@ -54,23 +59,28 @@ namespace margelo::nitro::rootjaildetect {
   };
 
   /// The probe table. Evidence-backed entries only:
-  ///   - `/var/jb` and `/private/jb`: the rootless bootstrap symlink
-  ///     convention shared by Dopamine, palera1n rootless, and procursus-based
-  ///     bootstraps (points to `/private/preboot/<UUID>/jb` — the bare
-  ///     `/private/preboot/jb` literal is NOT a real layout and was removed).
-  ///   - `/var/jb/usr/lib/TweakInject.dylib`: tweak-injection location used by
-  ///     rootless bootstraps (ElleKit et al.).
+  ///   - `/var/jb`: the rootless bootstrap symlink convention shared by
+  ///     Dopamine, palera1n rootless, and procursus-based bootstraps. Its
+  ///     target is under `/private/preboot` and is tool-specific (Dopamine
+  ///     uses `dopamine-<UUID>/procursus`), so only the stable link is probed.
+  ///   - `/var/jb/usr/lib/{TweakInject,TweakLoader}.dylib`: tweak-injection
+  ///     locations used by rootless bootstraps (ElleKit / Dopamine).
   ///   - Classic rootful artifacts: Cydia.app, MobileSubstrate.dylib,
-  ///     procursus strap marker, Sileo/Zebra app bundles.
-  inline constexpr std::array<IOSArtifactProbe, 8> IOS_ARTIFACT_PROBES{{
+  ///     procursus/palera1n strap markers, Sileo/Zebra app bundles, and
+  ///     TrollHelper.app (TrollStore's README documents the latter in
+  ///     `/Applications` as the persistence helper on jailbroken iOS 14).
+  inline constexpr std::array<IOSArtifactProbe, 11> IOS_ARTIFACT_PROBES{{
     {"/var/jb", IOSArtifactClass::ROOTLESS, true},
-    {"/private/jb", IOSArtifactClass::ROOTLESS, true},
     {"/var/jb/usr/lib/TweakInject.dylib", IOSArtifactClass::ROOTLESS, false},
+    {"/var/jb/usr/lib/TweakLoader.dylib", IOSArtifactClass::ROOTLESS, false},
     {"/Applications/Cydia.app", IOSArtifactClass::CLASSIC, false},
     {"/Applications/Sileo.app", IOSArtifactClass::CLASSIC, false},
     {"/Applications/Zebra.app", IOSArtifactClass::CLASSIC, false},
+    {"/Applications/TrollHelper.app", IOSArtifactClass::CLASSIC, false},
     {"/Library/MobileSubstrate/MobileSubstrate.dylib", IOSArtifactClass::CLASSIC, false},
     {"/.procursus_strapped", IOSArtifactClass::CLASSIC, false},
+    {"/.palecursus_strapped", IOSArtifactClass::CLASSIC, false},
+    {"/.installed_palera1n", IOSArtifactClass::CLASSIC, false},
   }};
 
   /// Classify an existing path into its artifact class. Classification is a
@@ -126,6 +136,120 @@ namespace margelo::nitro::rootjaildetect {
 
   } // namespace detail
 
+  /// Rootless bootstrap software installed under `/var/jb`. These paths are
+  /// independent corroboration of the `/var/jb` link: a bootstrap *with*
+  /// installed package tooling is active, not merely laid down. Evidence:
+  /// Dopamine ships Sileo/Zebra; procursus-based bootstraps provide `dpkg`.
+  ///
+  /// TweakInject/TweakLoader deliberately do NOT appear here: they are already
+  /// in `IOS_ARTIFACT_PROBES` and would let one file count as both the 20-point
+  /// rootless signal and the 20-point bootstrap-packages signal.
+  inline constexpr std::array<std::string_view, 3> IOS_BOOTSTRAP_PACKAGE_PROBES{{
+    "/var/jb/Applications/Sileo.app",
+    "/var/jb/Applications/Zebra.app",
+    "/var/jb/usr/bin/dpkg",
+  }};
+
+  /// TrollStore writes a marker at the root of every app container it
+  /// installs (`_TrollStore` for TrollStore, `_TrollStoreLite` for Lite) and
+  /// marks a helper inside the host bundle when that app is the persistence
+  /// helper. These are source-verified (`Shared/TSUtil.h`, `RootHelper/main.m`)
+  /// and readable by the running app from its own container.
+  inline constexpr std::string_view IOS_TROLLSTORE_MARKER = "_TrollStore";
+  inline constexpr std::string_view IOS_TROLLSTORE_LITE_MARKER = "_TrollStoreLite";
+  inline constexpr std::string_view IOS_TROLLSTORE_PERSISTENCE_MARKER =
+    ".TrollStorePersistenceHelper";
+
+  /// palera1n / procursus rootless markers. Zebra's `Device.swift` keys on
+  /// both (with `systemRootPrefix` `/` for rootful and `/var/jb` for rootless).
+  inline constexpr std::string_view IOS_PALERA1N_MARKER = ".installed_palera1n";
+  inline constexpr std::string_view IOS_PALECURSUS_MARKER = ".palecursus_strapped";
+
+  inline bool isPalera1nMarkerName(std::string_view name) noexcept {
+    return name == IOS_PALERA1N_MARKER || name == IOS_PALECURSUS_MARKER;
+  }
+
+  /// Source-cited rootless bootstrap markers (ElleKit postinst, Zebra,
+  /// Dopamine's legacy-root filter). The preboot scan iterates this canonical
+  /// table; tests pin its contents directly.
+  inline constexpr std::array<std::string_view, 7> IOS_ROOTLESS_MARKERS{{
+    ".installed_dopamine",
+    IOS_PALERA1N_MARKER,
+    IOS_PALECURSUS_MARKER,
+    ".installed_fugu15max",
+    ".installed_meowbrek",
+    ".installed_nekojb",
+    ".xia0o0o0o_jb_installed",
+  }};
+
+  /// Dopamine's `locateJailbreakRoot` scans the active preboot manifest for
+  /// `dopamine-` + 6 chars (Dopamine 2+) and legacy `jb-` + 6 chars (Dopamine
+  /// 1.x / other rootless tools). Hide Jailbreak unlinks `/var/jb` but leaves
+  /// these directories in place, so they are residue evidence even when the
+  /// active probes are blind.
+  inline bool isModernDopaminePrebootResidueName(std::string_view name) noexcept {
+    return name.size() == 15 && name.rfind("dopamine-", 0) == 0;
+  }
+
+  inline bool isLegacyPrebootResidueName(std::string_view name) noexcept {
+    return name.size() == 9 && name.rfind("jb-", 0) == 0;
+  }
+
+  inline bool isPrebootResidueName(std::string_view name) noexcept {
+    return isModernDopaminePrebootResidueName(name) ||
+      isLegacyPrebootResidueName(name);
+  }
+
+  enum class IOSPrebootProfile { NONE, DOPAMINE, PALERA1N, OTHER };
+
+  /// Mirrors Dopamine's legacy filter: palera1n wins over a stray dopamine
+  /// marker; NekoJB/xina explicitly disqualify Dopamine attribution.
+  inline IOSPrebootProfile classifyIOSPrebootProfile(
+    bool hasDopamineMarker, bool hasPalera1nMarker, bool hasOtherMarker) noexcept {
+    if (hasPalera1nMarker) {
+      return IOSPrebootProfile::PALERA1N;
+    }
+    if (hasOtherMarker) {
+      return IOSPrebootProfile::OTHER;
+    }
+    if (hasDopamineMarker) {
+      return IOSPrebootProfile::DOPAMINE;
+    }
+    return IOSPrebootProfile::NONE;
+  }
+
+  /// Derive the bundle container directory (parent of `<App>.app`) from the
+  /// main executable path. Returns an empty view when the path has too few
+  /// components; callers must treat that as "cannot probe", never as evidence.
+  inline std::string_view deriveIOSBundleContainerDir(
+    std::string_view mainExecutablePath) noexcept {
+    const size_t executableSlash = mainExecutablePath.rfind('/');
+    if (executableSlash == std::string_view::npos || executableSlash == 0) {
+      return {};
+    }
+    const std::string_view bundlePath = mainExecutablePath.substr(0, executableSlash);
+    const size_t bundleSlash = bundlePath.rfind('/');
+    if (bundleSlash == std::string_view::npos || bundleSlash == 0) {
+      return {};
+    }
+    return bundlePath.substr(0, bundleSlash);
+  }
+
+  /// Dopamine's bootstrap root is
+  /// `/private/preboot/<UUID>/dopamine-<UUID>/procursus`, so the `/var/jb`
+  /// symlink target identifies the profile without reading inside it.
+  inline bool isDopamineBootstrapTarget(std::string_view readlinkTarget) noexcept {
+    return detail::containsCI(readlinkTarget, "dopamine-");
+  }
+
+  /// Rootful jailbreaks remount `/` writable (or mount a writable fakefs);
+  /// stock and rootless iOS keep the system volume read-only. `readOnlyFlag`
+  /// is supplied by the platform caller (MNT_RDONLY / ST_RDONLY) so this
+  /// helper stays fixture-testable on the host.
+  inline bool isRootfsWritable(unsigned long flags, unsigned long readOnlyFlag) noexcept {
+    return readOnlyFlag != 0 && (flags & readOnlyFlag) == 0;
+  }
+
   /// Match a loaded dyld image path against the injection/hooking corpus.
   ///
   /// Rules (WS-I-E):
@@ -152,6 +276,12 @@ namespace margelo::nitro::rootjaildetect {
       "ellekit",
       "rosalie",
       "cynject",
+      // jjolano/shadow ships Shadow.dylib, ShadowCore.dylib and
+      // Shadow.framework; keep the tokens specific to avoid a generic
+      // "shadow" substring false positive.
+      "shadowcore",
+      "shadow.dylib",
+      "shadow.framework",
     };
     for (std::string_view token : kHookTokens) {
       if (detail::containsCI(imagePath, token)) {

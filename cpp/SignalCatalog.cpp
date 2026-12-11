@@ -76,23 +76,47 @@ namespace margelo::nitro::rootjaildetect {
     if (id == SignalId::IOS_JAILBREAK_ARTIFACT) return makeSpec(SignalId::IOS_JAILBREAK_ARTIFACT, Severity::MEDIUM, SignalCategory::FILESYSTEM, 20.0, 0.60);
     // Medium weight until validated on physical rootless devices; see the Threat Model in `README.md`.
     if (id == SignalId::IOS_JAILBREAK_ROOTLESS) return makeSpec(SignalId::IOS_JAILBREAK_ROOTLESS, Severity::MEDIUM, SignalCategory::FILESYSTEM, 20.0, 0.55);
-    // Dopamine / palera1n profile markers: PARKED — the v0.12.0 marker-file
-    // literals (`/var/jb/.installed_*`, bare `/private/preboot/<name>`) could
-    // not be verified against tool sources and were removed in v0.13.0. Both
-    // jailbreaks are still detected via `ios.jailbreak.rootless` (the shared
-    // `/var/jb` convention); these ids remain public contract and fire only
-    // if a verified profile-specific observable is added later
-    // (IOS_PLAN.md WS-I-F).
+    // Independent corroboration of the bootstrap link: installed package
+    // tooling under `/var/jb` (Sileo/Zebra/dpkg). Tweak loaders are already
+    // artifact-table evidence and are deliberately excluded here, so one file
+    // can never satisfy both 20-point signals.
+    if (id == SignalId::IOS_JAILBREAK_BOOTSTRAP_PACKAGES) return makeSpec(
+      SignalId::IOS_JAILBREAK_BOOTSTRAP_PACKAGES, Severity::MEDIUM, SignalCategory::FILESYSTEM, 20.0, 0.70
+    );
+    // Rootful palera1n / checkra1n / unc0ver make `/` writable; stock and
+    // rootless iOS keep it read-only. Source: palera1n man page, rootful mode.
+    // Hypothesis until fakefs/bindfs `f_flags` is measured on a physical
+    // device: low weight, reliability below the 0.8 evidence bar.
+    if (id == SignalId::IOS_JAILBREAK_ROOTFS_WRITABLE) return makeSpec(
+      SignalId::IOS_JAILBREAK_ROOTFS_WRITABLE, Severity::LOW, SignalCategory::MOUNT, 10.0, 0.55
+    );
+    // Hide Jailbreak unlinks `/var/jb` but leaves the preboot bootstrap in
+    // place. Directory-name rules are copied from Dopamine's
+    // `DOEnvironmentManager.m` (`dopamine-` length 15, legacy `jb-` length 9).
+    // Hypothesis weight: sandbox reachability of `/private/preboot` is not yet
+    // measured; permission failures never emit this signal.
+    if (id == SignalId::IOS_JAILBREAK_PREBOOT_RESIDUE) return makeSpec(
+      SignalId::IOS_JAILBREAK_PREBOOT_RESIDUE, Severity::LOW, SignalCategory::FILESYSTEM, 5.0, 0.40
+    );
+    // Dopamine profile marker: source-verified in Dopamine 3 (`DOBootstrapper.m`
+    // writes `/var/jb/.installed_dopamine`; the symlink target contains
+    // `dopamine-<UUID>`). Dopamine itself notes that other jailbreaks may fake
+    // the marker, so the symlink target is preferred for attribution.
     if (id == SignalId::IOS_JAILBREAK_DOPAMINE) return makeSpec(SignalId::IOS_JAILBREAK_DOPAMINE, Severity::MEDIUM, SignalCategory::FILESYSTEM, 20.0, 0.55);
+    // palera1n profile marker: Zebra `Device.swift` keys on both
+    // `.installed_palera1n` and `.palecursus_strapped` at the jailbreak root.
     if (id == SignalId::IOS_JAILBREAK_PALERA1N) return makeSpec(SignalId::IOS_JAILBREAK_PALERA1N, Severity::MEDIUM, SignalCategory::FILESYSTEM, 20.0, 0.55);
-    // TrollStore sideloading artifact: PARKED at hypothesis weight with NO
-    // active probe (v0.13.0). TrollStore installs apps into normal containers
-    // (indistinguishable by path) and deliberately hijacks the system
-    // `apple-magnifier://` scheme since v1.3 specifically to defeat scheme
-    // probes — no stable user-visible observable is reachable from a
-    // sandboxed app (verified against opa334/TrollStore docs, Aug 2026).
-    // The id stays in the public catalog; re-arm only with a verified
-    // observable from the measurement program.
+    // TrollStore sideloading marker: `_TrollStore` / `_TrollStoreLite` at the
+    // app container root, `.TrollStorePersistenceHelper` in the app bundle,
+    // and `/Applications/TrollStorePersistenceHelper.app` are source-verified
+    // (`Shared/TSUtil.h`, `RootHelper/main.m`, README). Kept at hypothesis
+    // weight: it proves the *running app* was sideloaded (or the helper is
+    // installed), not that TrollStore merely exists on the device.
+    // `/Applications/TrollHelper.app` is NOT a TrollStore indicator: the README
+    // documents it as the persistence helper on jailbroken iOS 14, so it is a
+    // classic jailbreak artifact in `IOS_ARTIFACT_PROBES` instead.
+    // `apple-magnifier://` is deliberately NOT probed — stock Magnifier handles
+    // it, so canOpenURL would always return true.
     if (id == SignalId::IOS_SIDeload_TROLLSTORE) return makeSpec(
       SignalId::IOS_SIDeload_TROLLSTORE, Severity::LOW, SignalCategory::SANDBOX, 5.0, 0.35
     );

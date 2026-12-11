@@ -282,6 +282,61 @@ describe('app.plugin.js', () => {
       });
     });
 
+    it('keeps detection schemes when the host app fills the cap', () => {
+      jest.isolateModules(() => {
+        jest.resetModules();
+
+        let infoPlistModCallback: (mod: any) => any = (mod) => mod;
+        const warnSpy = jest
+          .spyOn(console, 'warn')
+          .mockImplementation(() => {});
+
+        jest.mock(
+          '@expo/config-plugins',
+          () => ({
+            withAndroidManifest: (config: any) => config,
+            withInfoPlist: (config: any, cb: (mod: any) => any) => {
+              infoPlistModCallback = cb;
+              return config;
+            },
+          }),
+          { virtual: true }
+        );
+
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const plugin = require('../../app.plugin');
+        plugin({}); // default 4 detection schemes
+
+        const hostSchemes = Array.from({ length: 50 }, (_, i) => `host${i}`);
+        const mockInfoPlistMod = {
+          modResults: {
+            LSApplicationQueriesSchemes: hostSchemes,
+          },
+        };
+        const updatedInfoPlistMod = infoPlistModCallback(mockInfoPlistMod);
+        const schemes =
+          updatedInfoPlistMod.modResults.LSApplicationQueriesSchemes;
+
+        // Detection schemes survive truncation; the host's trailing schemes
+        // are the ones dropped.
+        expect(schemes.slice(0, 4)).toEqual([
+          'cydia',
+          'sileo',
+          'zbra',
+          'filza',
+        ]);
+        expect(schemes).toHaveLength(50);
+        expect(schemes).not.toContain('host49');
+        expect(warnSpy).toHaveBeenCalledWith(
+          expect.stringContaining(
+            "library's jailbreak-store schemes are kept first"
+          )
+        );
+
+        warnSpy.mockRestore();
+      });
+    });
+
     it('does not warn or truncate below the cap', () => {
       jest.isolateModules(() => {
         jest.resetModules();

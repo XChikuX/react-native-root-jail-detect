@@ -39,15 +39,17 @@ void runIOSMatcherTests() {
       assert(std::find(seen.begin(), seen.end(), probe.path) == seen.end());
       seen.push_back(probe.path);
     }
-    // The removed/unverified literals must NOT be probed (pinned: the
-    // fabricated TrollStore paths, the unverifiable marker files, and the
-    // bare /private/preboot/<name> forms are gone).
+    // Fabricated literals must NOT be in the artifact table. The Dopamine
+    // marker and the TrollStore markers are real but are separate signals
+    // (`ios.jailbreak.dopamine` / `ios.sideload.trollstore`), not artifact
+    // classes, so they deliberately classify as NONE here.
     assert(classifyIOSArtifactPath("/var/containers/Bundle/trollstoreapp") ==
            IOSArtifactClass::NONE);
     assert(classifyIOSArtifactPath("/var/containers/Bundle/.trollstoreappinstalled") ==
            IOSArtifactClass::NONE);
     assert(classifyIOSArtifactPath("/var/jb/.installed_dopamine") == IOSArtifactClass::NONE);
     assert(classifyIOSArtifactPath("/var/jb/.installed_palera1n") == IOSArtifactClass::NONE);
+    assert(classifyIOSArtifactPath("/private/jb") == IOSArtifactClass::NONE);
     assert(classifyIOSArtifactPath("/private/preboot/jb") == IOSArtifactClass::NONE);
     assert(classifyIOSArtifactPath("/private/preboot/dopamine") == IOSArtifactClass::NONE);
     assert(classifyIOSArtifactPath("/private/preboot/palera1n") == IOSArtifactClass::NONE);
@@ -56,17 +58,22 @@ void runIOSMatcherTests() {
   // ---- Artifact classification ----------------------------------------------
   // Rootless convention (iOS 15+): exact table paths only.
   assert(classifyIOSArtifactPath("/var/jb") == IOSArtifactClass::ROOTLESS);
-  assert(classifyIOSArtifactPath("/private/jb") == IOSArtifactClass::ROOTLESS);
+  assert(classifyIOSArtifactPath("/private/var/jb") == IOSArtifactClass::NONE); // same link, not probed twice
   assert(classifyIOSArtifactPath("/var/jb/usr/lib/TweakInject.dylib") ==
+         IOSArtifactClass::ROOTLESS);
+  assert(classifyIOSArtifactPath("/var/jb/usr/lib/TweakLoader.dylib") ==
          IOSArtifactClass::ROOTLESS);
 
   // Classic rootful artifacts.
   assert(classifyIOSArtifactPath("/Applications/Cydia.app") == IOSArtifactClass::CLASSIC);
   assert(classifyIOSArtifactPath("/Applications/Sileo.app") == IOSArtifactClass::CLASSIC);
   assert(classifyIOSArtifactPath("/Applications/Zebra.app") == IOSArtifactClass::CLASSIC);
+  assert(classifyIOSArtifactPath("/Applications/TrollHelper.app") == IOSArtifactClass::CLASSIC);
   assert(classifyIOSArtifactPath("/Library/MobileSubstrate/MobileSubstrate.dylib") ==
          IOSArtifactClass::CLASSIC);
   assert(classifyIOSArtifactPath("/.procursus_strapped") == IOSArtifactClass::CLASSIC);
+  assert(classifyIOSArtifactPath("/.palecursus_strapped") == IOSArtifactClass::CLASSIC);
+  assert(classifyIOSArtifactPath("/.installed_palera1n") == IOSArtifactClass::CLASSIC);
 
   // Clean corpus: stock paths and lookalikes never classify.
   assert(classifyIOSArtifactPath("/") == IOSArtifactClass::NONE);
@@ -89,6 +96,76 @@ void runIOSMatcherTests() {
            "/var/containers/Bundle/Application/.jbroot-FA89B1D3A589") ==
          IOSArtifactClass::NONE);
 
+  // ---- Corroborating probes (pure helpers) -----------------------------------
+  {
+    // Bootstrap package tooling is a separate evidence class from the
+    // bootstrap link. Test the canonical table directly (no test-only
+    // predicate).
+    assert(IOS_BOOTSTRAP_PACKAGE_PROBES.size() == 3);
+    const auto hasPackageProbe = [](std::string_view path) {
+      return std::find(IOS_BOOTSTRAP_PACKAGE_PROBES.begin(),
+                       IOS_BOOTSTRAP_PACKAGE_PROBES.end(),
+                       path) != IOS_BOOTSTRAP_PACKAGE_PROBES.end();
+    };
+    assert(hasPackageProbe("/var/jb/Applications/Sileo.app"));
+    assert(hasPackageProbe("/var/jb/Applications/Zebra.app"));
+    assert(hasPackageProbe("/var/jb/usr/bin/dpkg"));
+    assert(!hasPackageProbe("/var/jb"));
+    assert(!hasPackageProbe("/Applications/Sileo.app"));
+    assert(!hasPackageProbe("/var/jb/usr/lib/TweakLoader.dylib"));
+    assert(!hasPackageProbe("/var/jb/usr/lib/TweakInject.dylib"));
+
+    // Preboot residue naming and marker tables are source-backed (Dopamine
+    // DOEnvironmentManager.m, Zebra Device.swift, ElleKit postinst).
+    assert(IOS_ROOTLESS_MARKERS.size() == 7);
+    assert(std::find(IOS_ROOTLESS_MARKERS.begin(), IOS_ROOTLESS_MARKERS.end(),
+                     ".installed_palera1n") != IOS_ROOTLESS_MARKERS.end());
+    assert(std::find(IOS_ROOTLESS_MARKERS.begin(), IOS_ROOTLESS_MARKERS.end(),
+                     ".palecursus_strapped") != IOS_ROOTLESS_MARKERS.end());
+    assert(isModernDopaminePrebootResidueName("dopamine-ABC123"));
+    assert(!isModernDopaminePrebootResidueName("dopamine-ABC1234"));
+    assert(isLegacyPrebootResidueName("jb-ABC123"));
+    assert(!isLegacyPrebootResidueName("jb-ABC1234"));
+    assert(isPrebootResidueName("dopamine-ABC123"));
+    assert(isPrebootResidueName("jb-ABC123"));
+    assert(!isPrebootResidueName("procursus"));
+    assert(classifyIOSPrebootProfile(true, false, false) ==
+           IOSPrebootProfile::DOPAMINE);
+    assert(classifyIOSPrebootProfile(true, true, false) ==
+           IOSPrebootProfile::PALERA1N);
+    assert(classifyIOSPrebootProfile(true, false, true) ==
+           IOSPrebootProfile::OTHER);
+    assert(classifyIOSPrebootProfile(false, false, false) ==
+           IOSPrebootProfile::NONE);
+
+    // TrollStore markers live at the app container root; derive it from the
+    // main executable without Foundation.
+    assert(deriveIOSBundleContainerDir(
+             "/private/var/containers/Bundle/Application/UUID/MyApp.app/MyApp") ==
+           "/private/var/containers/Bundle/Application/UUID");
+    assert(deriveIOSBundleContainerDir("/Applications/System.app/System") ==
+           "/Applications");
+    assert(deriveIOSBundleContainerDir("MyApp").empty());
+    assert(deriveIOSBundleContainerDir("").empty());
+    assert(IOS_TROLLSTORE_MARKER == "_TrollStore");
+    assert(IOS_TROLLSTORE_LITE_MARKER == "_TrollStoreLite");
+    assert(IOS_TROLLSTORE_PERSISTENCE_MARKER == ".TrollStorePersistenceHelper");
+
+    // Dopamine's preboot target identifies the profile without reading inside
+    // the bootstrap; case-insensitive like the dyld token rules.
+    assert(isDopamineBootstrapTarget(
+      "/private/preboot/1234/dopamine-ABCD/procursus"));
+    assert(isDopamineBootstrapTarget("/private/preboot/1234/DOPAMINE-ABCD/procursus"));
+    assert(!isDopamineBootstrapTarget("/private/preboot/1234/jb"));
+    assert(!isDopamineBootstrapTarget(""));
+
+    // Rootful vs stock/rootless root filesystem mount flags (MNT_RDONLY is
+    // supplied by the platform caller).
+    assert(isRootfsWritable(0x0, 0x1));
+    assert(!isRootfsWritable(0x1, 0x1));
+    assert(!isRootfsWritable(0x0, 0x0)); // unknown flag: never claim writable
+  }
+
   // ---- dyld image matching ---------------------------------------------------
   // Hooking-framework tokens, case-insensitive (v0.12.0 missed mixed case).
   {
@@ -104,6 +181,10 @@ void runIOSMatcherTests() {
   assert(matchLoadedImage("/usr/lib/Substitute.framework/Substitute").hook);
   assert(matchLoadedImage("/usr/lib/rosalie.dylib").hook);
   assert(matchLoadedImage("/usr/lib/cynject.dylib").hook);
+  assert(matchLoadedImage("/usr/lib/ShadowCore.dylib").hook);
+  assert(matchLoadedImage("/Library/Frameworks/Shadow.framework/Shadow").hook);
+  assert(matchLoadedImage("/usr/lib/Shadow.dylib").hook);
+  assert(!matchLoadedImage("/usr/lib/libShadowRules.dylib").hook);
 
   // Frida / renamed gadget class.
   assert(matchLoadedImage("/usr/lib/frida-gadget.dylib").frida);
@@ -144,20 +225,40 @@ void runIOSMatcherTests() {
   assert(!matchLoadedImage("/usr/lib/libSubstitutonManager.dylib").hook);
   assert(!matchLoadedImage("").hook && !matchLoadedImage("").frida);
 
-  // ---- Catalog spot checks (parked signals keep policy-compliant weights) ---
+  // ---- Catalog spot checks ----------------------------------------------------
   {
+    // TrollStore stays low-weight: it proves sideloading, not jailbreaking.
     const auto trollstore = lookupSignal(SignalId::IOS_SIDeload_TROLLSTORE);
     assert(trollstore.has_value());
     assert(trollstore->score == 5.0);
     assert(trollstore->severity == Severity::LOW);
     assert(trollstore->reliability == 0.35 && trollstore->reliability < 0.8);
+    const auto palera1n = lookupSignal(SignalId::IOS_JAILBREAK_PALERA1N);
+    const auto preboot = lookupSignal(SignalId::IOS_JAILBREAK_PREBOOT_RESIDUE);
+    assert(palera1n.has_value() && preboot.has_value());
+    assert(preboot->score == 5.0 && preboot->reliability == 0.40);
 
-    // Rootless + classic both firing (hybrid device) reaches exactly the
-    // default minScore (40.0) — two independent artifact classes, reviewed.
     const auto rootless = lookupSignal(SignalId::IOS_JAILBREAK_ROOTLESS);
     const auto classic = lookupSignal(SignalId::IOS_JAILBREAK_ARTIFACT);
+    const auto packages = lookupSignal(SignalId::IOS_JAILBREAK_BOOTSTRAP_PACKAGES);
+    const auto rootfs = lookupSignal(SignalId::IOS_JAILBREAK_ROOTFS_WRITABLE);
     assert(rootless.has_value() && classic.has_value());
-    assert(rootless->score + classic->score == 40.0);
+    assert(packages.has_value() && rootfs.has_value());
+
+    // A single artifact class alone (20) is below the default minScore of 40.
+    // Rootless corroborators and palera1n markers reach it without relying on
+    // tweak injection into the calling app or on declared URL schemes.
+    assert(rootless->score + classic->score == 40.0);  // hybrid device
+    assert(rootless->score + packages->score == 40.0); // rootless + package tooling
+    assert(rootless->score + palera1n->score == 40.0);  // rootless palera1n markers
+    assert(classic->score + palera1n->score == 40.0);  // rootful palera1n markers
+    // The writable-rootfs probe remains a low-weight hypothesis until its
+    // fakefs/bindfs mount flags are measured on-device.
+    assert(classic->score + rootfs->score == 30.0);
+    assert(rootfs->score < 40.0);
+    assert(preboot->score + palera1n->score + packages->score == 45.0); // hidden palera1n
+    assert(rootfs->severity == Severity::LOW);
+    assert(rootfs->reliability == 0.55 && rootfs->reliability < 0.8);
   }
 
   // ---- App-identity-aware image matching -------------------------------------

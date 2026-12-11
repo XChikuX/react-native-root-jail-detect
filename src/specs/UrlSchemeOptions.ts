@@ -5,8 +5,8 @@
  * declared in the host app's `LSApplicationQueriesSchemes` Info.plist key:
  * **an undeclared scheme always returns `false`**, silently, whether or not
  * an app that handles it is installed. Apps linked on iOS 15+ may declare at
- * most 50 schemes; apps linked on iOS 27+ are limited to 25 (and
- * `canOpenURL` itself is deprecated there, though still functional). Because
+ * most 50 schemes; apps linked on iOS 27+ are limited to 25. `canOpenURL`
+ * itself remains available (no deprecation in the current UIKit SDK). Because
  * the cap is shared across the entire host app (not just this library), the
  * scheme list is configurable and defaults to a minimal set.
  *

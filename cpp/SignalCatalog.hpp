@@ -134,23 +134,42 @@ namespace margelo::nitro::rootjaildetect {
     /// Classic jailbreak artifact path or directory is accessible.
     inline constexpr std::string_view IOS_JAILBREAK_ARTIFACT = "ios.jailbreak.artifact";
     /// Rootless jailbreak bootstrap prefix is present (Dopamine, palera1n, etc.).
-    /// Detected via the shared `/var/jb` (and `/private/jb`) symlink — a
-    /// dangling symlink counts too (bootstrap laid down, jailbreak off).
+    /// Detected via the `/var/jb` symlink (the same link as `/private/var/jb`);
+    /// a dangling symlink counts too (bootstrap laid down, jailbreak off).
     inline constexpr std::string_view IOS_JAILBREAK_ROOTLESS = "ios.jailbreak.rootless";
-    /// Dopamine-specific bootstrap marker present. PARKED since v0.13.0: no
-    /// verified profile-specific observable exists (the v0.12.0 marker-file
-    /// literals were unverified and removed); Dopamine is still detected via
-    /// `ios.jailbreak.rootless`.
+    /// Package tooling is installed under the rootless bootstrap
+    /// (`Sileo.app`, `Zebra.app`, `dpkg`). Independent corroboration of the
+    /// bootstrap link, not a re-count of it; tweak loaders are already
+    /// rootless artifact evidence and are excluded here.
+    inline constexpr std::string_view IOS_JAILBREAK_BOOTSTRAP_PACKAGES =
+      "ios.jailbreak.bootstrap_packages";
+    /// The system volume is mounted writable — a rootful jailbreak or an
+    /// otherwise modified root filesystem. Stock and rootless iOS are ro.
+    /// Hypothesis until fakefs/bindfs mount flags are measured on-device.
+    inline constexpr std::string_view IOS_JAILBREAK_ROOTFS_WRITABLE =
+      "ios.jailbreak.rootfs_writable";
+    /// Preboot bootstrap residue: `dopamine-<6 chars>` or legacy `jb-<6 chars>`
+    /// under `/private/preboot/<boot-manifest-hash>`, or a known rootless marker
+    /// inside a preboot `procursus` directory. Hypothesis weight: sandbox
+    /// reachability of `/private/preboot` is not yet measured, and Hide
+    /// Jailbreak deliberately removes `/var/jb` while leaving this residue.
+    inline constexpr std::string_view IOS_JAILBREAK_PREBOOT_RESIDUE =
+      "ios.jailbreak.preboot_residue";
+    /// Dopamine profile marker: `/var/jb/.installed_dopamine` or a `/var/jb`
+    /// symlink target under `dopamine-<UUID>`. Source-verified; other
+    /// jailbreaks sometimes create the marker too, so the target is preferred
+    /// for attribution.
     inline constexpr std::string_view IOS_JAILBREAK_DOPAMINE = "ios.jailbreak.dopamine";
-    /// palera1n-specific bootstrap marker present. PARKED since v0.13.0 (same
-    /// rationale as `ios.jailbreak.dopamine`); palera1n rootless is still
-    /// detected via `ios.jailbreak.rootless`, rootful via classic paths.
+    /// palera1n profile marker: `.installed_palera1n` or
+    /// `.palecursus_strapped` at the jailbreak root (Zebra `Device.swift`).
     inline constexpr std::string_view IOS_JAILBREAK_PALERA1N = "ios.jailbreak.palera1n";
-    /// TrollStore persistence/helper presence. PARKED since v0.13.0 at
-    /// hypothesis weight with no active probe: TrollStore installs into
-    /// normal containers and hijacks `apple-magnifier://` precisely to defeat
-    /// scheme probes — no sandboxed-app observable is known. TrollStore is a
-    /// sideloading tool, not a jailbreak — the id remains a separate signal.
+    /// TrollStore sideloading marker: `_TrollStore` / `_TrollStoreLite` at the
+    /// running app's container root, `.TrollStorePersistenceHelper` in its
+    /// bundle, or `/Applications/TrollStorePersistenceHelper.app`. TrollStore
+    /// also hijacks `apple-magnifier://`, so URL schemes are deliberately NOT
+    /// probed. It is a sideloading tool, not a jailbreak — a separate signal.
+    /// `/Applications/TrollHelper.app` is a classic jailbreak artifact (the
+    /// documented iOS 14 jailbroken-device helper), not a sideload marker.
     inline constexpr std::string_view IOS_SIDeload_TROLLSTORE = "ios.sideload.trollstore";
     /// One or more jailbreak-store URL schemes responded to `canOpenURL`.
     inline constexpr std::string_view IOS_URLSCHEME_JAILBREAK_STORE = "ios.urlscheme.jailbreak_store";

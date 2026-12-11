@@ -14,7 +14,9 @@ emulator or simulator build.
 | Android emulator | debug | `android.emulator` | Pending |
 | Stock iPhone | release | No jailbreak signal | Pending |
 | Xcode-attached iPhone | debug | Debugger true, compromised false by default | Pending |
-| Jailbroken iPhone (rootless) | release | `ios.jailbreak.rootless` or profile-specific id may fire | Pending |
-| Jailbroken iPhone (Dopamine) | release | `ios.jailbreak.dopamine` may fire | Pending |
-| Jailbroken iPhone (palera1n) | release | `ios.jailbreak.palera1n` may fire | Pending |
-| TrollStore sideloaded iPhone | release | `ios.sideload.trollstore` may fire if persistence helper is visible | Pending |
+| Jailbroken iPhone (rootless) | release | `ios.jailbreak.rootless`; `ios.jailbreak.bootstrap_packages` → 40 when packages are installed | Pending |
+| Jailbroken iPhone (Dopamine) | release | `ios.jailbreak.dopamine` via symlink target or bootstrap marker | Pending |
+| Jailbroken iPhone (palera1n rootless) | release | `ios.jailbreak.rootless` + `ios.jailbreak.palera1n` via Zebra markers | Pending |
+| Jailbroken iPhone (palera1n rootful) | release | classic artifacts + `ios.jailbreak.palera1n` + `ios.jailbreak.rootfs_writable` | Pending |
+| Hidden Dopamine/palera1n (`/var/jb` removed) | release | `ios.jailbreak.preboot_residue` if `/private/preboot` is sandbox-readable | Pending |
+| TrollStore sideloaded iPhone | release | `ios.sideload.trollstore` only when this app is TrollStore-installed or a helper is on disk | Pending |

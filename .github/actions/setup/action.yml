@@ -10,7 +10,7 @@ runs:
         node-version-file: .nvmrc
 
     - name: Setup Bun
-      uses: oven-sh/setup-bun@4bc047ad3df6e8c48c0180a66a12e1983321e4d0 # v2.0.2
+      uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76 # v2.0.2
 
     - name: Restore dependencies
       id: bun-cache

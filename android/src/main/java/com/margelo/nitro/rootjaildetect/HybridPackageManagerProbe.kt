@@ -6,6 +6,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.UserManager
+import android.provider.Settings
 import androidx.annotation.Keep
 import com.facebook.proguard.annotations.DoNotStrip
 import com.margelo.nitro.NitroModules
@@ -80,6 +81,26 @@ class HybridPackageManagerProbe : HybridPackageManagerProbeSpec() {
   }
 
   private fun flag(value: Boolean): String = if (value) "1" else "0"
+
+  override fun isDevelopmentSettingsEnabled(): Boolean? {
+    // `Settings.Global.DEVELOPMENT_SETTINGS_ENABLED` is annotated `@Readable`
+    // in AOSP, so apps targeting S+ may still read it without a permission.
+    // It is device-wide, so a clone/secondary profile sees the same value.
+    // An absent key means Developer options were never switched on (0).
+    val context = NitroModules.applicationContext ?: return null
+    return try {
+      Settings.Global.getInt(
+        context.contentResolver,
+        Settings.Global.DEVELOPMENT_SETTINGS_ENABLED,
+        0,
+      ) != 0
+    } catch (e: SecurityException) {
+      null
+    } catch (e: RuntimeException) {
+      // Provider/binder failures are "no data", never a claim.
+      null
+    }
+  }
 
   // Profile-owner package ids of privacy-isolation apps, read from upstream
   // build files: Island (oasisfeng/island `applicationId`; its "engine"

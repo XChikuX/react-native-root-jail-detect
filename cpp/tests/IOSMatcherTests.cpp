@@ -284,4 +284,32 @@ void runIOSMatcherTests() {
     // Unknown main executable: identical to the single-argument matcher.
     assert(matchLoadedImage("/usr/lib/frida/frida-agent.dylib", "").frida);
   }
+
+  // ---- Developer Mode sysctl decoding --------------------------------------
+  // Width is undocumented: any non-zero byte in the reported length is "on".
+  {
+    assert(std::string_view(IOS_DEVELOPER_MODE_SYSCTL) ==
+           "security.mac.amfi.developer_mode_status");
+    const unsigned char off4[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    const unsigned char on4[8] = {1, 0, 0, 0, 0, 0, 0, 0};
+    const unsigned char onHigh[8] = {0, 0, 0, 1, 0, 0, 0, 0};
+    const unsigned char trailing[8] = {0, 0, 0, 0, 1, 0, 0, 0};
+    assert(decodeDeveloperModeStatus(off4, 4) == std::optional<bool>(false));
+    assert(decodeDeveloperModeStatus(on4, 4) == std::optional<bool>(true));
+    assert(decodeDeveloperModeStatus(on4, 1) == std::optional<bool>(true));
+    assert(decodeDeveloperModeStatus(onHigh, 4) == std::optional<bool>(true));
+    assert(decodeDeveloperModeStatus(off4, 8) == std::optional<bool>(false));
+    // Bytes beyond the kernel-reported length are ignored.
+    assert(decodeDeveloperModeStatus(trailing, 4) == std::optional<bool>(false));
+    assert(decodeDeveloperModeStatus(trailing, 8) == std::optional<bool>(true));
+    // Empty, over-long, or missing buffers are no data, never "off".
+    assert(!decodeDeveloperModeStatus(on4, 0).has_value());
+    assert(!decodeDeveloperModeStatus(on4, 9).has_value());
+    assert(!decodeDeveloperModeStatus(nullptr, 4).has_value());
+    // Catalog: hypothesis weight; the availability marker scores nothing.
+    assert(lookupSignal(SignalId::IOS_SETTINGS_DEVELOPER_MODE)->score == 5.0);
+    assert(lookupSignal(SignalId::IOS_SETTINGS_DEVELOPER_MODE)->severity == Severity::LOW);
+    assert(platformForSignal(SignalId::IOS_SETTINGS_DEVELOPER_MODE) == Platform::IOS);
+    assert(lookupSignal(SignalId::IOS_CHECK_DEVELOPER_MODE)->score == 0.0);
+  }
 }

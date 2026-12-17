@@ -13,6 +13,7 @@
 ///   - `runScoringTests()`            (ScoringTests.cpp)
 ///   - `runPropertySerialTests()`     (PropertySerialTests.cpp)
 ///   - `runUserProfileResolverTests()` (UserProfileResolverTests.cpp)
+///   - `runCompositeSignalsTests()`   (CompositeSignalsTests.cpp)
 ///
 
 #include "ProcParsers.hpp"
@@ -34,6 +35,7 @@ void runIOSMatcherTests();
 void runInstallOriginResolverTests();
 void runPropertySerialTests();
 void runUserProfileResolverTests();
+void runCompositeSignalsTests();
 
 int main() {
   // ---- `/proc/self/maps`: hook artifacts ----------------------------------
@@ -562,6 +564,9 @@ int main() {
 
   // Informational user/profile context mapping (cpp/UserProfileResolver.hpp).
   runUserProfileResolverTests();
+
+  // Composite signals and their scoring threshold (cpp/CompositeSignals.hpp).
+  runCompositeSignalsTests();
 
   return 0;
 }

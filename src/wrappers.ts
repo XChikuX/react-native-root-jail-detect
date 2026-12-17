@@ -156,6 +156,12 @@ const signalReasons: Record<string, string> = {
   'android.magisk.disable_prop': 'A Magisk-specific system property is visible.',
   'android.props.ro_modified':
     'A read-only Android system property was rewritten after boot.',
+  'android.settings.developer_options':
+    'Android Developer options are enabled.',
+  'android.profile.non_primary':
+    'The app is running in a cloned, isolated, or secondary Android profile (not the main profile).',
+  'android.composite.dev_clone_sideload':
+    'Developer options are on, the app runs in a cloned/isolated profile, and it was not installed from Google Play.',
   'android.zygisk.variant.official': 'A candidate official Magisk Zygisk property is visible.',
   'android.zygisk.variant.assistant': 'A candidate Zygisk Assistant property is visible.',
   'android.zygisk.variant.next':
@@ -180,6 +186,9 @@ const signalReasons: Record<string, string> = {
   'ios.check.dyld': 'The dyld image scan did not complete within the time budget.',
   'ios.check.jailbreak': 'The jailbreak artifact probe did not complete within the time budget.',
   'ios.check.urlscheme': 'The URL-scheme check did not complete within the time budget.',
+  'ios.check.developer_mode':
+    'The iOS Developer Mode status could not be read (the system denied the query).',
+  'ios.settings.developer_mode': 'iOS Developer Mode is enabled.',
   'ios.debugger.sysctl': 'Process state indicates a debugger is attached (sysctl).',
   'ios.dyld.hook': 'A suspicious runtime hook image is loaded.',
   'ios.jailbreak.artifact': 'A known jailbreak artifact is accessible.',

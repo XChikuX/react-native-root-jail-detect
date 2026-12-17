@@ -4,10 +4,12 @@
 
 #include "AndroidChecks.hpp"
 #include "AndroidProbes.hpp"
+#include "CompositeSignals.hpp"
 #include "HybridPackageManagerProbe.hpp"
 #include "ProcParsers.hpp"
 #include "SignalCatalog.hpp"
 #include "TcpProbe.hpp"
+#include "UserProfileResolver.hpp"
 
 #include <fstream>
 #include <string>
@@ -397,6 +399,33 @@ namespace margelo::nitro::rootjaildetect {
         } catch (...) {
           // PackageManager probe failed; not a detection.
         }
+        try {
+          // Device-wide setting; `nullopt` (unreadable) is no data.
+          if (probe->isDevelopmentSettingsEnabled().value_or(false)) {
+            result.signals.push_back(buildSignal(
+              SignalId::ANDROID_SETTINGS_DEVELOPER_OPTIONS,
+              "development-settings-enabled",
+              includeEvidence
+            ));
+          }
+        } catch (...) {
+          // Settings probe failed; not a detection.
+        }
+        try {
+          // Same raw facts + pure classifier as `getUserProfile()`. Only the
+          // clone/isolation/secondary buckets score; work profiles and
+          // UNKNOWN never do.
+          const UserProfile profile = resolveUserProfile(probe->getUserProfileState());
+          if (isScoredNonPrimaryProfile(profile)) {
+            result.signals.push_back(buildSignal(
+              SignalId::ANDROID_PROFILE_NON_PRIMARY,
+              "user-profile:" + std::string(userProfileToken(profile)),
+              includeEvidence
+            ));
+          }
+        } catch (...) {
+          // User/profile probe failed; not a detection.
+        }
       });
 #else
       // iOS/host: PackageManagerProbe is a no-op stub; nothing to do.
@@ -414,6 +443,15 @@ namespace margelo::nitro::rootjaildetect {
       // dedicated `ANDROID_CHECK_NETWORK` id is added to the public catalog.
       std::vector<ProcFinding> networkFindings = probeDefaultLocalTcpServices(deadline);
       appendFindings(result.signals, networkFindings, includeEvidence);
+    }
+
+    // ---- Composite signals (pure, over this pass's fired signals) ----------
+    if (shouldFireDevCloneSideload(result.signals)) {
+      result.signals.push_back(buildSignal(
+        SignalId::ANDROID_COMPOSITE_DEV_CLONE_SIDELOAD,
+        "developer-options+non-primary-profile+non-play-installer",
+        includeEvidence
+      ));
     }
 
     return result;

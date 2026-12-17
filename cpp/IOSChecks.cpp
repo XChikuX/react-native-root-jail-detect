@@ -477,6 +477,30 @@ namespace margelo::nitro::rootjaildetect {
       }
     }
 
+    // ---- Developer Mode (iOS 16+) -------------------------------------------
+    // One sysctl read; Developer Mode does not exist before iOS 16. Apple
+    // allows apps to call sysctl but blocks some names with EPERM and changes
+    // that set over time, so a failed read is reported as unavailable (no
+    // data) rather than as "off". The marker also makes sandbox readability
+    // measurable from the diagnostics export.
+    if (__builtin_available(iOS 16.0, *)) {
+      unsigned char statusBytes[8] {};
+      size_t statusLength = sizeof(statusBytes);
+      const std::optional<bool> developerMode =
+        ::sysctlbyname(IOS_DEVELOPER_MODE_SYSCTL, statusBytes, &statusLength, nullptr, 0) == 0
+          ? decodeDeveloperModeStatus(statusBytes, statusLength)
+          : std::nullopt;
+      if (!developerMode.has_value()) {
+        result.signals.push_back(unavailableSignal(SignalId::IOS_CHECK_DEVELOPER_MODE));
+      } else if (developerMode.value()) {
+        result.signals.push_back(buildSignal(
+          SignalId::IOS_SETTINGS_DEVELOPER_MODE,
+          "amfi-developer-mode-status",
+          includeEvidence
+        ));
+      }
+    }
+
     if (expired(deadline)) {
       result.partial = true;
       result.signals.push_back(unavailableSignal(SignalId::IOS_CHECK_DYLD));

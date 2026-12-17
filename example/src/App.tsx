@@ -72,7 +72,7 @@ function App() {
       if (result.compromised) {
         Alert.alert(
           'Security Warning',
-          'This device appears to be rooted/jailbroken. Some features may be disabled for security reasons.',
+          'This device appears to be rooted/jailbroken or running in a high-risk configuration. Some features may be disabled for security reasons.',
           [{ text: 'OK' }]
         );
       }
@@ -288,8 +288,10 @@ function App() {
                 Android: main user (primary), work profile, Island/Insular/
                 Shelter isolation profile, another profile (clone, Private
                 Space), or secondary user. OEM app clones report one of the last
-                two depending on the build. iOS always reports unknown.
-                Informational only — does not affect the compromised flag.
+                two depending on the build. iOS always reports unknown. This
+                getter is informational; the check pass separately scores
+                clone/isolation/secondary results at low weight
+                (android.profile.non_primary).
               </Text>
             </View>
 

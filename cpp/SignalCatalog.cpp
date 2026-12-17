@@ -125,6 +125,12 @@ namespace margelo::nitro::rootjaildetect {
     if (id == SignalId::IOS_CHECK_URLSCHEME) return makeSpec(SignalId::IOS_CHECK_URLSCHEME, Severity::LOW, SignalCategory::DEBUGGER, 0.0, 0.0);
     if (id == SignalId::IOS_DEBUGGER_SYSCTL) return makeSpec(SignalId::IOS_DEBUGGER_SYSCTL, Severity::LOW, SignalCategory::DEBUGGER, 0.0, 0.90);
     if (id == SignalId::IOS_CHECK_SANDBOX) return makeSpec(SignalId::IOS_CHECK_SANDBOX, Severity::LOW, SignalCategory::DEBUGGER, 0.0, 0.0);
+    if (id == SignalId::IOS_CHECK_DEVELOPER_MODE) return makeSpec(SignalId::IOS_CHECK_DEVELOPER_MODE, Severity::LOW, SignalCategory::DEBUGGER, 0.0, 0.0);
+    // Posture hint mirroring `android.settings.developer_options`; also an
+    // undocumented, single-source sysctl, so hypothesis weight and reliability.
+    if (id == SignalId::IOS_SETTINGS_DEVELOPER_MODE) return makeSpec(
+      SignalId::IOS_SETTINGS_DEVELOPER_MODE, Severity::LOW, SignalCategory::PROPERTY, 5.0, 0.30
+    );
     if (id == SignalId::IOS_SANDBOX_WRITE) return makeSpec(SignalId::IOS_SANDBOX_WRITE, Severity::HIGH, SignalCategory::SANDBOX, 30.0, 0.85);
     if (id == SignalId::ANDROID_CHECK_SANDBOX) return makeSpec(SignalId::ANDROID_CHECK_SANDBOX, Severity::LOW, SignalCategory::DEBUGGER, 0.0, 0.0);
     if (id == SignalId::ANDROID_SANDBOX_WRITE) return makeSpec(SignalId::ANDROID_SANDBOX_WRITE, Severity::HIGH, SignalCategory::SANDBOX, 30.0, 0.80);
@@ -184,6 +190,20 @@ namespace margelo::nitro::rootjaildetect {
     // so it ships at hypothesis weight with reliability below the 0.8 bar.
     if (id == SignalId::ANDROID_PROPS_RO_MODIFIED) return makeSpec(
       SignalId::ANDROID_PROPS_RO_MODIFIED, Severity::LOW, SignalCategory::PROPERTY, 10.0, 0.50
+    );
+    // Posture hints: each is common on legitimate devices on its own, so
+    // they stay at hypothesis weight and can never reach `minScore` alone.
+    if (id == SignalId::ANDROID_SETTINGS_DEVELOPER_OPTIONS) return makeSpec(
+      SignalId::ANDROID_SETTINGS_DEVELOPER_OPTIONS, Severity::LOW, SignalCategory::PROPERTY, 5.0, 0.30
+    );
+    if (id == SignalId::ANDROID_PROFILE_NON_PRIMARY) return makeSpec(
+      SignalId::ANDROID_PROFILE_NON_PRIMARY, Severity::LOW, SignalCategory::SANDBOX, 5.0, 0.35
+    );
+    // Composite of the two hints above plus `android.install.origin.other`
+    // (10). 5 + 5 + 10 + 20 = 40 = default `minScore`, so the full triple —
+    // and only the full triple — marks the device compromised by default.
+    if (id == SignalId::ANDROID_COMPOSITE_DEV_CLONE_SIDELOAD) return makeSpec(
+      SignalId::ANDROID_COMPOSITE_DEV_CLONE_SIDELOAD, Severity::MEDIUM, SignalCategory::PACKAGE, 20.0, 0.50
     );
     if (id == SignalId::ANDROID_CHECK_MAPS || id == SignalId::ANDROID_CHECK_MOUNTS ||
         id == SignalId::ANDROID_CHECK_SELINUX || id == SignalId::ANDROID_CHECK_ROOT_PATHS ||

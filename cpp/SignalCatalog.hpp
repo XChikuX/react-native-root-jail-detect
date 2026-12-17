@@ -181,6 +181,18 @@ namespace margelo::nitro::rootjaildetect {
     inline constexpr std::string_view IOS_CHECK_URLSCHEME = "ios.check.urlscheme";
     /// The sandbox write test could not complete within the time budget.
     inline constexpr std::string_view IOS_CHECK_SANDBOX = "ios.check.sandbox";
+    /// The Developer Mode status could not be read on iOS 16+ (the sysctl is
+    /// denied by the app sandbox or absent). No data, never a detection.
+    inline constexpr std::string_view IOS_CHECK_DEVELOPER_MODE = "ios.check.developer_mode";
+
+    // ---- iOS: posture hint ----
+    /// iOS 16+ Developer Mode is on, read from the AMFI sysctl
+    /// `security.mac.amfi.developer_mode_status` (non-zero = on). Apple
+    /// documents no API for this; the name and its meaning come from public
+    /// reverse engineering of the Predator implant (Jamf Threat Labs / Google
+    /// GTIG). Whether an App Store app's sandbox may read it is unmeasured,
+    /// so a failed read reports `ios.check.developer_mode` instead.
+    inline constexpr std::string_view IOS_SETTINGS_DEVELOPER_MODE = "ios.settings.developer_mode";
 
     // ---- iOS: high severity (sandbox escape) ----
     /// Sandbox write succeeded (writing outside app sandbox).
@@ -274,6 +286,26 @@ namespace margelo::nitro::rootjaildetect {
     /// Zygisk Assistant's `doMrProp` deliberately erases this trace.
     inline constexpr std::string_view ANDROID_PROPS_RO_MODIFIED =
       "android.props.ro_modified";
+    /// Developer options are switched on
+    /// (`Settings.Global.DEVELOPMENT_SETTINGS_ENABLED`). Common on ordinary
+    /// enthusiast devices, so it is a low-weight posture hint, not compromise.
+    inline constexpr std::string_view ANDROID_SETTINGS_DEVELOPER_OPTIONS =
+      "android.settings.developer_options";
+    /// The app runs outside the device owner's main profile in a way typical
+    /// of app cloning or isolation: an OEM parallel-apps / clone profile,
+    /// Island/Insular/Shelter, a secondary user, or (before API 33) any
+    /// non-system user that is not a work profile. Work profiles never fire.
+    /// Classified by `isScoredNonPrimaryProfile()` in `UserProfileResolver.hpp`.
+    inline constexpr std::string_view ANDROID_PROFILE_NON_PRIMARY =
+      "android.profile.non_primary";
+    /// Composite: developer options on AND a cloned/isolated/secondary
+    /// profile AND an explicit non-Google-Play installer, all in one pass.
+    /// Each input is weak alone; together they describe a sideloaded app
+    /// running in a parallel copy on a developer-configured device. Weighted
+    /// so the full triple reaches the default `minScore` (40); any two inputs
+    /// stay well below it. Derived by `CompositeSignals.hpp`.
+    inline constexpr std::string_view ANDROID_COMPOSITE_DEV_CLONE_SIDELOAD =
+      "android.composite.dev_clone_sideload";
   } // namespace SignalId
 
   // Basic compile-time string obfuscation for sensitive literals.

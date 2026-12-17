@@ -42,4 +42,11 @@ export interface PackageManagerProbe extends HybridObject<{ ios: 'c++'; android:
    * `classifyUserProfile()`.
    */
   getUserProfileState(): string;
+
+  /**
+   * Whether Developer options are switched on
+   * (`Settings.Global.DEVELOPMENT_SETTINGS_ENABLED`, `@Readable` for apps).
+   * `undefined` when the setting cannot be read — unknown, never false.
+   */
+  isDevelopmentSettingsEnabled(): boolean | undefined;
 }

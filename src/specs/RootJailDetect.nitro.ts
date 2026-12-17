@@ -83,8 +83,11 @@ export interface RootJailDetect
    * `DevicePolicyManager` through binder off the JS caller thread. Any probe
    * failure resolves to `'unknown'`; iOS always resolves `'unknown'`.
    *
-   * Informational only: it never contributes to the scored
-   * {@linkcode CompromiseAssessment}. Decide policy in app code.
+   * Informational: this getter never contributes to the scored
+   * {@linkcode CompromiseAssessment}. Separately, the check pass emits the
+   * low-weight `android.profile.non_primary` signal from the same classifier
+   * (clone/isolation/secondary results only; never work profiles). Decide
+   * policy in app code.
    */
   getUserProfile(): Promise<UserProfile>;
   /**

@@ -52,6 +52,10 @@ abstract class HybridPackageManagerProbeSpec: HybridObject() {
   @DoNotStrip
   @Keep
   abstract fun getUserProfileState(): String
+  
+  @DoNotStrip
+  @Keep
+  abstract fun isDevelopmentSettingsEnabled(): Boolean?
 
   // Default implementation of `HybridObject.toString()`
   override fun toString(): String {

@@ -185,6 +185,20 @@ namespace margelo::nitro::rootjaildetect {
     if (id == SignalId::ANDROID_PROPS_RO_MODIFIED) return makeSpec(
       SignalId::ANDROID_PROPS_RO_MODIFIED, Severity::LOW, SignalCategory::PROPERTY, 10.0, 0.50
     );
+    // Posture hints: each is common on legitimate devices on its own, so
+    // they stay at hypothesis weight and can never reach `minScore` alone.
+    if (id == SignalId::ANDROID_SETTINGS_DEVELOPER_OPTIONS) return makeSpec(
+      SignalId::ANDROID_SETTINGS_DEVELOPER_OPTIONS, Severity::LOW, SignalCategory::PROPERTY, 5.0, 0.30
+    );
+    if (id == SignalId::ANDROID_PROFILE_NON_PRIMARY) return makeSpec(
+      SignalId::ANDROID_PROFILE_NON_PRIMARY, Severity::LOW, SignalCategory::SANDBOX, 5.0, 0.35
+    );
+    // Composite of the two hints above plus `android.install.origin.other`
+    // (10). 5 + 5 + 10 + 20 = 40 = default `minScore`, so the full triple —
+    // and only the full triple — marks the device compromised by default.
+    if (id == SignalId::ANDROID_COMPOSITE_DEV_CLONE_SIDELOAD) return makeSpec(
+      SignalId::ANDROID_COMPOSITE_DEV_CLONE_SIDELOAD, Severity::MEDIUM, SignalCategory::PACKAGE, 20.0, 0.50
+    );
     if (id == SignalId::ANDROID_CHECK_MAPS || id == SignalId::ANDROID_CHECK_MOUNTS ||
         id == SignalId::ANDROID_CHECK_SELINUX || id == SignalId::ANDROID_CHECK_ROOT_PATHS ||
         id == SignalId::ANDROID_CHECK_PROPERTIES || id == SignalId::ANDROID_CHECK_DEBUGGER ||

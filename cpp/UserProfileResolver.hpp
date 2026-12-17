@@ -148,6 +148,40 @@ namespace margelo::nitro::rootjaildetect {
     return UserProfile::NON_PRIMARY;
   }
 
+  /// Whether a resolved profile counts toward the scored
+  /// `android.profile.non_primary` signal: the app runs somewhere other than
+  /// the device owner's main profile in a way typical of app cloning or
+  /// isolation (OEM parallel apps / clone profiles, Island/Insular/Shelter,
+  /// secondary users, and the pre-API-33 `NON_PRIMARY` bucket). Work profiles
+  /// are excluded on purpose: they are ordinary enterprise deployments, and
+  /// MDM-pushed apps routinely have a non-Play installer. `UNKNOWN` never
+  /// counts.
+  inline bool isScoredNonPrimaryProfile(UserProfile profile) noexcept {
+    switch (profile) {
+      case UserProfile::ISOLATION_PROFILE:
+      case UserProfile::OTHER_PROFILE:
+      case UserProfile::SECONDARY_USER:
+      case UserProfile::NON_PRIMARY:
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  /// Stable evidence token for a resolved profile (matches the public
+  /// `UserProfile` union strings).
+  inline std::string_view userProfileToken(UserProfile profile) noexcept {
+    switch (profile) {
+      case UserProfile::PRIMARY: return "primary";
+      case UserProfile::WORK_PROFILE: return "work_profile";
+      case UserProfile::ISOLATION_PROFILE: return "isolation_profile";
+      case UserProfile::OTHER_PROFILE: return "other_profile";
+      case UserProfile::SECONDARY_USER: return "secondary_user";
+      case UserProfile::NON_PRIMARY: return "non_primary";
+      default: return "unknown";
+    }
+  }
+
   inline UserProfile resolveUserProfile(std::string_view state) noexcept {
     return classifyUserProfile(parseUserProfileFacts(state));
   }

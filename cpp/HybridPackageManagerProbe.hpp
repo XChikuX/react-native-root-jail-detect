@@ -29,6 +29,7 @@ class HybridPackageManagerProbe final : public HybridPackageManagerProbeSpec {
   std::vector<std::string> getInstalledCustomRomPackages() override;
   std::optional<std::string> getInstallerPackageName() override;
   std::string getUserProfileState() override;
+  std::optional<bool> isDevelopmentSettingsEnabled() override;
 
  public:
   size_t getExternalMemorySize() noexcept override;

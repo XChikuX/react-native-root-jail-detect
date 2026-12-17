@@ -274,6 +274,26 @@ namespace margelo::nitro::rootjaildetect {
     /// Zygisk Assistant's `doMrProp` deliberately erases this trace.
     inline constexpr std::string_view ANDROID_PROPS_RO_MODIFIED =
       "android.props.ro_modified";
+    /// Developer options are switched on
+    /// (`Settings.Global.DEVELOPMENT_SETTINGS_ENABLED`). Common on ordinary
+    /// enthusiast devices, so it is a low-weight posture hint, not compromise.
+    inline constexpr std::string_view ANDROID_SETTINGS_DEVELOPER_OPTIONS =
+      "android.settings.developer_options";
+    /// The app runs outside the device owner's main profile in a way typical
+    /// of app cloning or isolation: an OEM parallel-apps / clone profile,
+    /// Island/Insular/Shelter, a secondary user, or (before API 33) any
+    /// non-system user that is not a work profile. Work profiles never fire.
+    /// Classified by `isScoredNonPrimaryProfile()` in `UserProfileResolver.hpp`.
+    inline constexpr std::string_view ANDROID_PROFILE_NON_PRIMARY =
+      "android.profile.non_primary";
+    /// Composite: developer options on AND a cloned/isolated/secondary
+    /// profile AND an explicit non-Google-Play installer, all in one pass.
+    /// Each input is weak alone; together they describe a sideloaded app
+    /// running in a parallel copy on a developer-configured device. Weighted
+    /// so the full triple reaches the default `minScore` (40); any two inputs
+    /// stay well below it. Derived by `CompositeSignals.hpp`.
+    inline constexpr std::string_view ANDROID_COMPOSITE_DEV_CLONE_SIDELOAD =
+      "android.composite.dev_clone_sideload";
   } // namespace SignalId
 
   // Basic compile-time string obfuscation for sensitive literals.

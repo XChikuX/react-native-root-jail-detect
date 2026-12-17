@@ -54,3 +54,8 @@ None currently. Re-arming a parked id requires a verified observable AND a clean
 - Summed, clamped to `[0, 100]`
 - Defensive floor at 0 (negative weights can never underflow)
 - Confidence ladder: EMPTY→LOW, single-LOW→LOW, single-MEDIUM→MEDIUM, two-MEDIUM→HIGH (independent corroboration), single-HIGH→MEDIUM, two-HIGH→HIGH, two-HIGH across two categories with score≥80→EXTREME
+## Composite signals (Android)
+
+- `android.settings.developer_options` — low 5, reliability 0.30 (`Settings.Global.DEVELOPMENT_SETTINGS_ENABLED`, `@Readable`).
+- `android.profile.non_primary` — low 5, reliability 0.35 (`isScoredNonPrimaryProfile()`: clone/isolation/secondary/non_primary; never work profile).
+- `android.composite.dev_clone_sideload` — medium 20, reliability 0.50: fires only with both of the above plus `android.install.origin.other` (10). Triple = 40 = default `minScore`; every subset < 40. Rule in `cpp/CompositeSignals.hpp`, pinned by `cpp/tests/CompositeSignalsTests.cpp`. Make combinations decisive with a composite, never by inflating the inputs.

@@ -41,6 +41,11 @@ std::string HybridPackageManagerProbe::getUserProfileState() {
   return "unknown";
 }
 
+std::optional<bool> HybridPackageManagerProbe::isDevelopmentSettingsEnabled() {
+  // No Settings.Global off-device or on iOS; unknown, never false.
+  return std::nullopt;
+}
+
 size_t HybridPackageManagerProbe::getExternalMemorySize() noexcept {
   return sizeof(*this);
 }

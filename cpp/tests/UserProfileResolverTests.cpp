@@ -104,4 +104,29 @@ void runUserProfileResolverTests() {
     assert(!facts.hsum.has_value());
     assert(!facts.profile.has_value());
   }
+
+  // ---- Which buckets feed the scored android.profile.non_primary signal ----
+  // Clone/isolation/secondary/pre-33 non-primary score; the main user, work
+  // profiles, and unknown never do.
+  assert(isScoredNonPrimaryProfile(UserProfile::OTHER_PROFILE));
+  assert(isScoredNonPrimaryProfile(UserProfile::ISOLATION_PROFILE));
+  assert(isScoredNonPrimaryProfile(UserProfile::SECONDARY_USER));
+  assert(isScoredNonPrimaryProfile(UserProfile::NON_PRIMARY));
+  assert(!isScoredNonPrimaryProfile(UserProfile::PRIMARY));
+  assert(!isScoredNonPrimaryProfile(UserProfile::WORK_PROFILE));
+  assert(!isScoredNonPrimaryProfile(UserProfile::UNKNOWN));
+  // End to end from the raw facts the Kotlin edge emits.
+  assert(isScoredNonPrimaryProfile(
+    resolveUserProfile("sdk=34;system=0;isolation=0;managed=0;hsum=0;profile=1")));
+  assert(!isScoredNonPrimaryProfile(
+    resolveUserProfile("sdk=34;system=0;isolation=0;managed=1;hsum=0;profile=1")));
+  assert(!isScoredNonPrimaryProfile(resolveUserProfile("sdk=34;system=1")));
+  assert(!isScoredNonPrimaryProfile(resolveUserProfile("unknown")));
+
+  // Evidence tokens match the public UserProfile union strings.
+  assert(userProfileToken(UserProfile::OTHER_PROFILE) == "other_profile");
+  assert(userProfileToken(UserProfile::ISOLATION_PROFILE) == "isolation_profile");
+  assert(userProfileToken(UserProfile::SECONDARY_USER) == "secondary_user");
+  assert(userProfileToken(UserProfile::NON_PRIMARY) == "non_primary");
+  assert(userProfileToken(UserProfile::UNKNOWN) == "unknown");
 }

@@ -156,6 +156,12 @@ const signalReasons: Record<string, string> = {
   'android.magisk.disable_prop': 'A Magisk-specific system property is visible.',
   'android.props.ro_modified':
     'A read-only Android system property was rewritten after boot.',
+  'android.settings.developer_options':
+    'Android Developer options are enabled.',
+  'android.profile.non_primary':
+    'The app is running in a cloned, isolated, or secondary Android profile (not the main profile).',
+  'android.composite.dev_clone_sideload':
+    'Developer options are on, the app runs in a cloned/isolated profile, and it was not installed from Google Play.',
   'android.zygisk.variant.official': 'A candidate official Magisk Zygisk property is visible.',
   'android.zygisk.variant.assistant': 'A candidate Zygisk Assistant property is visible.',
   'android.zygisk.variant.next':

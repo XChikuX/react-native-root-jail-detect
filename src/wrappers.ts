@@ -186,6 +186,9 @@ const signalReasons: Record<string, string> = {
   'ios.check.dyld': 'The dyld image scan did not complete within the time budget.',
   'ios.check.jailbreak': 'The jailbreak artifact probe did not complete within the time budget.',
   'ios.check.urlscheme': 'The URL-scheme check did not complete within the time budget.',
+  'ios.check.developer_mode':
+    'The iOS Developer Mode status could not be read (the system denied the query).',
+  'ios.settings.developer_mode': 'iOS Developer Mode is enabled.',
   'ios.debugger.sysctl': 'Process state indicates a debugger is attached (sysctl).',
   'ios.dyld.hook': 'A suspicious runtime hook image is loaded.',
   'ios.jailbreak.artifact': 'A known jailbreak artifact is accessible.',

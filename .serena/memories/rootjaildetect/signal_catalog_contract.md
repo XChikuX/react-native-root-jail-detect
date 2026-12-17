@@ -59,3 +59,8 @@ None currently. Re-arming a parked id requires a verified observable AND a clean
 - `android.settings.developer_options` — low 5, reliability 0.30 (`Settings.Global.DEVELOPMENT_SETTINGS_ENABLED`, `@Readable`).
 - `android.profile.non_primary` — low 5, reliability 0.35 (`isScoredNonPrimaryProfile()`: clone/isolation/secondary/non_primary; never work profile).
 - `android.composite.dev_clone_sideload` — medium 20, reliability 0.50: fires only with both of the above plus `android.install.origin.other` (10). Triple = 40 = default `minScore`; every subset < 40. Rule in `cpp/CompositeSignals.hpp`, pinned by `cpp/tests/CompositeSignalsTests.cpp`. Make combinations decisive with a composite, never by inflating the inputs.
+
+## iOS Developer Mode
+
+- `ios.settings.developer_mode` — low 5, reliability 0.30: `sysctlbyname("security.mac.amfi.developer_mode_status")` non-zero on iOS 16+. Single-source (Jamf Predator analysis); not Apple-documented; sandbox readability unmeasured.
+- `ios.check.developer_mode` — zero-weight unavailable marker when the read fails on iOS 16+ (no data, never "off").

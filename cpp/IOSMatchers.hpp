@@ -33,6 +33,8 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cstddef>
+#include <optional>
 #include <string_view>
 
 namespace margelo::nitro::rootjaildetect {
@@ -353,6 +355,32 @@ namespace margelo::nitro::rootjaildetect {
       return matchLoadedImage(imagePath.substr(bundleDir.size()));
     }
     return matchLoadedImage(imagePath);
+  }
+
+  /// AMFI sysctl that reports iOS 16+ Developer Mode. Not Apple-documented:
+  /// the name and the "non-zero means on" meaning come from public reverse
+  /// engineering of the Predator implant (Jamf Threat Labs, Jan/Mar 2026,
+  /// crediting Google GTIG). XNU's open-source kernel keeps the state in
+  /// `developer_mode_state()` and registers no sysctl for it, so this one is
+  /// provided by the closed-source AMFI kext.
+  inline constexpr const char* IOS_DEVELOPER_MODE_SYSCTL = "security.mac.amfi.developer_mode_status";
+
+  /// Decode a successful `sysctlbyname` read of `IOS_DEVELOPER_MODE_SYSCTL`.
+  /// The value's width is not documented, so the caller reads into an
+  /// 8-byte zeroed buffer and passes the length the kernel reported; any
+  /// non-zero byte means "on" (byte order cannot change a zero test). An
+  /// empty or over-long result is "no data".
+  inline std::optional<bool> decodeDeveloperModeStatus(const unsigned char* bytes,
+                                                       size_t length) noexcept {
+    if (bytes == nullptr || length == 0 || length > 8) {
+      return std::nullopt;
+    }
+    for (size_t i = 0; i < length; ++i) {
+      if (bytes[i] != 0) {
+        return true;
+      }
+    }
+    return false;
   }
 
 } // namespace margelo::nitro::rootjaildetect

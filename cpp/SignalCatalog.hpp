@@ -181,6 +181,18 @@ namespace margelo::nitro::rootjaildetect {
     inline constexpr std::string_view IOS_CHECK_URLSCHEME = "ios.check.urlscheme";
     /// The sandbox write test could not complete within the time budget.
     inline constexpr std::string_view IOS_CHECK_SANDBOX = "ios.check.sandbox";
+    /// The Developer Mode status could not be read on iOS 16+ (the sysctl is
+    /// denied by the app sandbox or absent). No data, never a detection.
+    inline constexpr std::string_view IOS_CHECK_DEVELOPER_MODE = "ios.check.developer_mode";
+
+    // ---- iOS: posture hint ----
+    /// iOS 16+ Developer Mode is on, read from the AMFI sysctl
+    /// `security.mac.amfi.developer_mode_status` (non-zero = on). Apple
+    /// documents no API for this; the name and its meaning come from public
+    /// reverse engineering of the Predator implant (Jamf Threat Labs / Google
+    /// GTIG). Whether an App Store app's sandbox may read it is unmeasured,
+    /// so a failed read reports `ios.check.developer_mode` instead.
+    inline constexpr std::string_view IOS_SETTINGS_DEVELOPER_MODE = "ios.settings.developer_mode";
 
     // ---- iOS: high severity (sandbox escape) ----
     /// Sandbox write succeeded (writing outside app sandbox).

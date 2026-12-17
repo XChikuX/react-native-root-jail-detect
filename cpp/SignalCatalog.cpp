@@ -125,6 +125,12 @@ namespace margelo::nitro::rootjaildetect {
     if (id == SignalId::IOS_CHECK_URLSCHEME) return makeSpec(SignalId::IOS_CHECK_URLSCHEME, Severity::LOW, SignalCategory::DEBUGGER, 0.0, 0.0);
     if (id == SignalId::IOS_DEBUGGER_SYSCTL) return makeSpec(SignalId::IOS_DEBUGGER_SYSCTL, Severity::LOW, SignalCategory::DEBUGGER, 0.0, 0.90);
     if (id == SignalId::IOS_CHECK_SANDBOX) return makeSpec(SignalId::IOS_CHECK_SANDBOX, Severity::LOW, SignalCategory::DEBUGGER, 0.0, 0.0);
+    if (id == SignalId::IOS_CHECK_DEVELOPER_MODE) return makeSpec(SignalId::IOS_CHECK_DEVELOPER_MODE, Severity::LOW, SignalCategory::DEBUGGER, 0.0, 0.0);
+    // Posture hint mirroring `android.settings.developer_options`; also an
+    // undocumented, single-source sysctl, so hypothesis weight and reliability.
+    if (id == SignalId::IOS_SETTINGS_DEVELOPER_MODE) return makeSpec(
+      SignalId::IOS_SETTINGS_DEVELOPER_MODE, Severity::LOW, SignalCategory::PROPERTY, 5.0, 0.30
+    );
     if (id == SignalId::IOS_SANDBOX_WRITE) return makeSpec(SignalId::IOS_SANDBOX_WRITE, Severity::HIGH, SignalCategory::SANDBOX, 30.0, 0.85);
     if (id == SignalId::ANDROID_CHECK_SANDBOX) return makeSpec(SignalId::ANDROID_CHECK_SANDBOX, Severity::LOW, SignalCategory::DEBUGGER, 0.0, 0.0);
     if (id == SignalId::ANDROID_SANDBOX_WRITE) return makeSpec(SignalId::ANDROID_SANDBOX_WRITE, Severity::HIGH, SignalCategory::SANDBOX, 30.0, 0.80);

@@ -354,6 +354,8 @@ describe('@psync/anti-jailbreak wrappers', () => {
           'android.settings.developer_options',
           'android.profile.non_primary',
           'android.composite.dev_clone_sideload',
+          'ios.settings.developer_mode',
+          'ios.check.developer_mode',
           'android.magisk.disable_prop',
           'android.zygisk.variant.official',
           'android.zygisk.variant.assistant',

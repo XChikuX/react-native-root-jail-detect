@@ -207,7 +207,7 @@
     "typecheck": "tsc"
   },
   "types": "./lib/typescript/src/index.d.ts",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "workspaces": [
     "example"
   ]
